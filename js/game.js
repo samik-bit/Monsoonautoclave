@@ -14,6 +14,9 @@ class Game {
 
   startLevel(level = 1) {
     this.level = level;
+    this.station.level = level;
+    this.station.stageComplete = false;
+    this.station.cycleProgress = 0;
     this.state = "playing";
   }
 

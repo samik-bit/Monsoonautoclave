@@ -8,6 +8,8 @@
 class AutoclaveStation {
   constructor() {
     this.time = 0;
+    this.level = 1;
+    this.stageComplete = false;
 
     // Chamber telemetry
     this.pressure = 0.22; // 0..1 (maps to 0..30 PSI)
@@ -92,11 +94,13 @@ class AutoclaveStation {
       this.status = "VENTING";
     } else if (cycleOn && sealed && this.pressure >= 0.72) {
       this.status = "STERILIZING";
-      this.cycleProgress = Math.min(1, this.cycleProgress + dt * 0.08);
+      const cycleSpeed = this.level === 1 ? 0.12 : 0.08;
+      this.cycleProgress = Math.min(1, this.cycleProgress + dt * cycleSpeed);
       if (this.cycleProgress >= 1) {
         for (const t of this.trays) {
           if (t.loaded) t.state = "STERILE";
         }
+        this.stageComplete = true;
         if (typeof window.unlockLevel2 === "function") {
           window.unlockLevel2();
         }
@@ -260,8 +264,78 @@ class AutoclaveStation {
     this._drawValves(ctx);
     this._drawConsoleAndLevers(ctx);
     this._drawTrayRack(ctx);
+    this._drawGuidedObjectives(ctx);
     this._drawSteam(ctx);
     this._drawTopTitleBar(ctx);
+  }
+
+  _drawGuidedObjectives(ctx) {
+    if (this.level !== 1) return;
+
+    const sealed = this.levers[0].on;
+    const inlet = this.valves[0].open;
+    const cycleOn = this.levers[1].on;
+    const pressureReady = this.pressure >= 0.72 || this.stageComplete;
+
+    const steps = [
+      { label: "Seal Hatch [A]", done: sealed || this.stageComplete },
+      { label: "Open Steam In [Q]", done: inlet || pressureReady },
+      { label: "Reach 72% PSI", done: pressureReady },
+      { label: "Turn Cycle PWR On [S]", done: cycleOn || this.stageComplete },
+      { label: "Finish Sterilization", done: this.stageComplete },
+    ];
+
+    const firstPending = steps.findIndex((s) => !s.done);
+
+    const x = 90;
+    const y = 86;
+    const w = 216;
+    const h = 158;
+
+    ctx.fillStyle = "rgba(15, 24, 31, 0.82)";
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 8);
+    ctx.fill();
+    ctx.strokeStyle = this.stageComplete ? "#3ec1b0" : "rgba(62, 193, 176, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.font = "700 10px system-ui, sans-serif";
+    ctx.fillStyle = "#3ec1b0";
+    ctx.fillText("STAGE 1 • CALM WATER GUIDE", x + 12, y + 18);
+
+    steps.forEach((s, i) => {
+      const sy = y + 40 + i * 22;
+      const isCurrent = i === firstPending;
+
+      if (isCurrent) {
+        ctx.fillStyle = "rgba(62, 193, 176, 0.14)";
+        ctx.fillRect(x + 8, sy - 12, w - 16, 18);
+      }
+
+      ctx.font = isCurrent ? "700 11px system-ui, sans-serif" : "11px system-ui, sans-serif";
+      ctx.fillStyle = s.done ? "#3ec1b0" : isCurrent ? "#e6eef2" : "#8fa3b0";
+      const prefix = s.done ? "✓ " : isCurrent ? "▸ " : "○ ";
+      ctx.fillText(prefix + s.label, x + 12, sy);
+    });
+
+    if (this.stageComplete) {
+      ctx.fillStyle = "rgba(18, 50, 46, 0.9)";
+      ctx.beginPath();
+      ctx.roundRect(x, y + h + 10, w, 38, 7);
+      ctx.fill();
+      ctx.strokeStyle = "#3ec1b0";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.fillStyle = "#e6eef2";
+      ctx.fillText("COMPLETE! Level 02 Unlocked", x + w / 2, y + h + 28);
+      ctx.font = "10px system-ui, sans-serif";
+      ctx.fillStyle = "#8fd9cf";
+      ctx.fillText("Press Esc for Level Select", x + w / 2, y + h + 41);
+    }
   }
 
   _drawStationBackdrop(ctx) {
