@@ -1,0 +1,568 @@
+import { CONFIG } from "./config.js";
+
+/**
+ * Main Game Screen:
+ * - Central autoclave chamber with hatch, porthole, gauges, and status bar
+ * - Interactive steam valves (Inlet, Bleed, Vent) with rotating handwheels
+ * - Interactive control levers (Seal, Cycle, Sluice) on an industrial console
+ * - Interactive sealed trays rack (T-01 .. T-04)
+ */
+export class AutoclaveStation {
+  constructor() {
+    this.time = 0;
+
+    // Chamber telemetry
+    this.pressure = 0.22; // 0..1 (maps to 0..30 PSI)
+    this.temp = 42; // °C
+    this.cycleProgress = 0; // 0..1
+    this.status = "IDLE"; // IDLE | PRESSURIZING | STERILIZING | VENTING
+
+    // Steam particles rising inside/around the station
+    this.steam = [];
+
+    // Interactive steam valves on overhead & side pipes
+    this.valves = [
+      { id: "inlet", label: "STEAM IN", x: 320, y: 206, r: 30, open: false, angle: 0, targetAngle: 0, color: "#c95b45" },
+      { id: "bleed", label: "BLEED", x: 320, y: 368, r: 28, open: false, angle: 0, targetAngle: 0, color: "#d4a14c" },
+      { id: "vent", label: "EXHAUST", x: 960, y: 206, r: 30, open: false, angle: 0, targetAngle: 0, color: "#4d9aa6" },
+    ];
+
+    // Interactive control levers on lower console
+    this.levers = [
+      { id: "seal", label: "HATCH SEAL", x: 310, y: 598, on: false, anim: 0, color: "#3ec1b0" },
+      { id: "cycle", label: "CYCLE PWR", x: 420, y: 598, on: false, anim: 0, color: "#e5a93c" },
+      { id: "sluice", label: "SLUICE FEED", x: 530, y: 598, on: true, anim: 1, color: "#4fa8c9" },
+    ];
+
+    // Sealed trays on the right-side staging rack
+    this.trays = [
+      { id: "T-01", state: "SEALED", loaded: false, x: 1030, y: 292, w: 170, h: 48 },
+      { id: "T-02", state: "LOADED", loaded: true, x: 1030, y: 356, w: 170, h: 48 },
+      { id: "T-03", state: "SEALED", loaded: false, x: 1030, y: 420, w: 170, h: 48 },
+      { id: "T-04", state: "STERILE", loaded: false, x: 1030, y: 484, w: 170, h: 48 },
+    ];
+  }
+
+  update(dt, input) {
+    this.time += dt;
+
+    if (input.pointer.justPressed) {
+      this._handleClick(input.pointer.x, input.pointer.y);
+    }
+
+    const inlet = this.valves[0].open;
+    const bleed = this.valves[1].open;
+    const vent = this.valves[2].open;
+    const sealed = this.levers[0].on;
+    const cycleOn = this.levers[1].on;
+
+    // Smoothly rotate valves
+    for (const v of this.valves) {
+      v.angle += (v.targetAngle - v.angle) * Math.min(1, dt * 8);
+    }
+
+    // Smoothly animate levers
+    for (const l of this.levers) {
+      const target = l.on ? 1 : 0;
+      l.anim += (target - l.anim) * Math.min(1, dt * 10);
+    }
+
+    // Update pressure & temperature simulation
+    let deltaP = 0;
+    if (inlet && sealed) deltaP += 0.16;
+    if (cycleOn && sealed) deltaP += 0.11;
+    if (bleed) deltaP -= 0.12;
+    if (vent) deltaP -= 0.28;
+    if (!sealed) deltaP -= 0.22;
+
+    this.pressure = Math.max(0.05, Math.min(1, this.pressure + deltaP * dt));
+
+    const targetTemp = 32 + this.pressure * 102; // up to ~134°C
+    this.temp += (targetTemp - this.temp) * Math.min(1, dt * 1.4);
+
+    // Determine chamber status
+    if (vent) {
+      this.status = "VENTING";
+    } else if (cycleOn && sealed && this.pressure >= 0.72) {
+      this.status = "STERILIZING";
+      this.cycleProgress = Math.min(1, this.cycleProgress + dt * 0.08);
+      if (this.cycleProgress >= 1) {
+        for (const t of this.trays) {
+          if (t.loaded) t.state = "STERILE";
+        }
+      }
+    } else if ((inlet || cycleOn) && sealed) {
+      this.status = "PRESSURIZING";
+    } else {
+      this.status = "IDLE";
+    }
+
+    // Emit steam when venting or bleeding
+    if ((vent || bleed || (inlet && !sealed)) && Math.random() < 0.7) {
+      const srcX = vent ? 960 : bleed ? 320 : 640;
+      const srcY = vent ? 156 : bleed ? 346 : 330;
+      this.steam.push({
+        x: srcX + (Math.random() - 0.5) * 18,
+        y: srcY,
+        vx: (Math.random() - 0.5) * 32 - 14,
+        vy: -(48 + Math.random() * 44),
+        r: 7 + Math.random() * 8,
+        life: 1.0 + Math.random() * 0.7,
+        maxLife: 1.7,
+      });
+    }
+
+    for (let i = this.steam.length - 1; i >= 0; i--) {
+      const p = this.steam[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.r += dt * 22;
+      p.life -= dt;
+      if (p.life <= 0) this.steam.splice(i, 1);
+    }
+  }
+
+  _handleClick(x, y) {
+    // Check steam valves
+    for (const v of this.valves) {
+      const dx = x - v.x;
+      const dy = y - v.y;
+      if (dx * dx + dy * dy <= (v.r + 10) * (v.r + 10)) {
+        v.open = !v.open;
+        v.targetAngle += v.open ? Math.PI * 1.25 : -Math.PI * 1.25;
+        return;
+      }
+    }
+
+    // Check control levers
+    for (const l of this.levers) {
+      if (x >= l.x - 36 && x <= l.x + 36 && y >= l.y - 46 && y <= l.y + 46) {
+        l.on = !l.on;
+        if (l.id === "cycle" && l.on) {
+          this.cycleProgress = 0;
+        }
+        return;
+      }
+    }
+
+    // Check sealed trays (only load/unload if hatch is unsealed)
+    const sealed = this.levers[0].on;
+    if (!sealed) {
+      for (const t of this.trays) {
+        if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) {
+          t.loaded = !t.loaded;
+          if (t.loaded) {
+            t.state = "LOADED";
+          } else if (t.state === "LOADED") {
+            t.state = "SEALED";
+          }
+          return;
+        }
+      }
+    }
+  }
+
+  render(ctx) {
+    this._drawStationBackdrop(ctx);
+    this._drawPipes(ctx);
+    this._drawCentralAutoclave(ctx);
+    this._drawValves(ctx);
+    this._drawConsoleAndLevers(ctx);
+    this._drawTrayRack(ctx);
+    this._drawSteam(ctx);
+    this._drawTopTitleBar(ctx);
+  }
+
+  _drawStationBackdrop(ctx) {
+    // Subtle dark vignette so the background monsoon paddy scene reads through
+    ctx.fillStyle = "rgba(9, 15, 20, 0.56)";
+    ctx.fillRect(0, 0, CONFIG.WIDTH, CONFIG.HEIGHT);
+
+    // Industrial steel framing girders (left, right, floor)
+    ctx.fillStyle = "#182229";
+    ctx.fillRect(0, 0, 70, CONFIG.HEIGHT);
+    ctx.fillRect(CONFIG.WIDTH - 40, 0, 40, CONFIG.HEIGHT);
+    ctx.fillRect(0, 520, CONFIG.WIDTH, CONFIG.HEIGHT - 520);
+
+    // Concrete deck highlight edge
+    ctx.fillStyle = "#2b3942";
+    ctx.fillRect(0, 520, CONFIG.WIDTH, 6);
+
+    // Top overhead gantry beam
+    ctx.fillStyle = "#1b262e";
+    ctx.fillRect(0, 0, CONFIG.WIDTH, 68);
+    ctx.fillStyle = "#2c3d47";
+    ctx.fillRect(0, 64, CONFIG.WIDTH, 4);
+  }
+
+  _drawPipes(ctx) {
+    const drawPipe = (x1, y1, x2, y2, width = 18, active = false) => {
+      ctx.strokeStyle = "#1d272e";
+      ctx.lineWidth = width + 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = active ? "#5e8f96" : "#44545c";
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Animated pressure pulse inside active pipe
+      if (active) {
+        ctx.strokeStyle = "rgba(210, 245, 248, 0.45)";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([12, 16]);
+        ctx.lineDashOffset = -this.time * 75;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    };
+
+    const inletOn = this.valves[0].open;
+    const bleedOn = this.valves[1].open;
+    const ventOn = this.valves[2].open;
+
+    // Left steam inlet pipe
+    drawPipe(70, 206, 420, 206, 20, inletOn);
+    // Left lower bleed pipe
+    drawPipe(70, 368, 420, 368, 16, bleedOn);
+    // Right exhaust vent pipe
+    drawPipe(860, 206, 960, 206, 20, ventOn);
+    drawPipe(960, 206, 960, 68, 20, ventOn);
+  }
+
+  _drawCentralAutoclave(ctx) {
+    const cx = 640;
+    const cy = 326;
+    const w = 440;
+    const h = 330;
+    const x = cx - w / 2;
+    const y = cy - h / 2;
+
+    // Support legs
+    ctx.fillStyle = "#222e36";
+    ctx.fillRect(x + 48, y + h - 10, 38, 46);
+    ctx.fillRect(x + w - 86, y + h - 10, 38, 46);
+
+    // Outer steel pressure vessel body
+    const bodyGrad = ctx.createLinearGradient(x, y, x, y + h);
+    bodyGrad.addColorStop(0, "#667882");
+    bodyGrad.addColorStop(0.28, "#43535c");
+    bodyGrad.addColorStop(0.85, "#253036");
+    bodyGrad.addColorStop(1, "#192226");
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 36);
+    ctx.fill();
+
+    ctx.strokeStyle = "#161f24";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Brass structural bands
+    ctx.fillStyle = "#a6854d";
+    ctx.fillRect(x + 56, y + 6, 12, h - 12);
+    ctx.fillRect(x + w - 68, y + 6, 12, h - 12);
+
+    // Top readout panel (PSI, TEMP, STATUS)
+    const panelW = 280;
+    const panelH = 62;
+    const px = cx - panelW / 2;
+    const py = y - 48;
+    ctx.fillStyle = "#11181d";
+    ctx.beginPath();
+    ctx.roundRect(px, py, panelW, panelH, 8);
+    ctx.fill();
+    ctx.strokeStyle = "#3a4c56";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const psi = (this.pressure * 30).toFixed(1);
+    const temp = Math.round(this.temp);
+
+    ctx.textAlign = "center";
+    ctx.font = "600 10px system-ui, sans-serif";
+    ctx.fillStyle = "#8fa3b0";
+    ctx.fillText("PRESSURE", px + 56, py + 18);
+    ctx.fillText("TEMP", px + 140, py + 18);
+    ctx.fillText("STATUS", px + 226, py + 18);
+
+    ctx.font = "700 17px monospace";
+    ctx.fillStyle = this.pressure > 0.78 ? "#ef6c57" : "#3ec1b0";
+    ctx.fillText(`${psi} PSI`, px + 56, py + 43);
+
+    ctx.fillStyle = "#f0b75a";
+    ctx.fillText(`${temp}°C`, px + 140, py + 43);
+
+    const statusColor =
+      this.status === "STERILIZING"
+        ? "#3ec1b0"
+        : this.status === "PRESSURIZING"
+          ? "#f0b75a"
+          : this.status === "VENTING"
+            ? "#4fc3f7"
+            : "#9fb3be";
+    ctx.font = "700 12px system-ui, sans-serif";
+    ctx.fillStyle = statusColor;
+    ctx.fillText(this.status, px + 226, py + 42);
+
+    // Circular hatch door
+    const doorR = 126;
+    ctx.fillStyle = "#2b363d";
+    ctx.beginPath();
+    ctx.arc(cx, cy + 4, doorR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = this.levers[0].on ? "#3ec1b0" : "#6c7f8a";
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // Radial locking bolts
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const bx = cx + Math.cos(a) * (doorR - 14);
+      const by = cy + 4 + Math.sin(a) * (doorR - 14);
+      ctx.fillStyle = "#95a7b0";
+      ctx.beginPath();
+      ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Inner viewing porthole
+    const glassR = 72;
+    const glassGrad = ctx.createRadialGradient(cx, cy - 8, 8, cx, cy + 4, glassR);
+    if (this.status === "STERILIZING") {
+      glassGrad.addColorStop(0, "rgba(255, 204, 128, 0.55)");
+      glassGrad.addColorStop(1, "#18282e");
+    } else {
+      glassGrad.addColorStop(0, `rgba(140, 205, 215, ${0.18 + this.pressure * 0.25})`);
+      glassGrad.addColorStop(1, "#101a20");
+    }
+    ctx.fillStyle = glassGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 4, glassR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#b08d57";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Show loaded tray count inside porthole
+    const loadedCount = this.trays.filter((t) => t.loaded).length;
+    ctx.fillStyle = "rgba(230, 238, 242, 0.85)";
+    ctx.font = "600 13px system-ui, sans-serif";
+    ctx.fillText(
+      loadedCount > 0 ? `${loadedCount} TRAY${loadedCount > 1 ? "S" : ""} INSIDE` : "CHAMBER EMPTY",
+      cx,
+      cy + 8
+    );
+
+    // Cycle progress bar under hatch
+    const barW = 160;
+    const barX = cx - barW / 2;
+    const barY = cy + 94;
+    ctx.fillStyle = "#10171c";
+    ctx.fillRect(barX, barY, barW, 8);
+    ctx.fillStyle = "#3ec1b0";
+    ctx.fillRect(barX, barY, barW * this.cycleProgress, 8);
+  }
+
+  _drawValves(ctx) {
+    for (const v of this.valves) {
+      ctx.save();
+      ctx.translate(v.x, v.y);
+
+      // Backing collar
+      ctx.fillStyle = "#1e2930";
+      ctx.beginPath();
+      ctx.arc(0, 0, v.r + 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating handwheel
+      ctx.rotate(v.angle);
+      ctx.strokeStyle = v.color;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, v.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Spokes
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * v.r, Math.sin(a) * v.r);
+        ctx.stroke();
+      }
+
+      // Center brass nut
+      ctx.fillStyle = "#c9a76a";
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Label & state pill
+      ctx.textAlign = "center";
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.fillStyle = "#e6eef2";
+      ctx.fillText(v.label, v.x, v.y + v.r + 22);
+      ctx.font = "600 10px system-ui, sans-serif";
+      ctx.fillStyle = v.open ? "#3ec1b0" : "#8fa3b0";
+      ctx.fillText(v.open ? "OPEN" : "CLOSED", v.x, v.y + v.r + 36);
+    }
+  }
+
+  _drawConsoleAndLevers(ctx) {
+    // Control console panel
+    ctx.fillStyle = "#1f2a31";
+    ctx.beginPath();
+    ctx.roundRect(226, 538, 390, 134, 10);
+    ctx.fill();
+    ctx.strokeStyle = "#364752";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.fillStyle = "#8fa3b0";
+    ctx.fillText("CONTROL CONSOLE", 246, 558);
+
+    for (const l of this.levers) {
+      // Lever slot
+      ctx.fillStyle = "#0e151a";
+      ctx.beginPath();
+      ctx.roundRect(l.x - 10, l.y - 30, 20, 56, 6);
+      ctx.fill();
+
+      // Lever handle position (up = ON, down = OFF)
+      const handleY = l.y + 18 - l.anim * 38;
+      ctx.strokeStyle = "#95a7b0";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(l.x, l.y);
+      ctx.lineTo(l.x, handleY);
+      ctx.stroke();
+
+      // Handle grip
+      ctx.fillStyle = l.on ? l.color : "#5e6e78";
+      ctx.beginPath();
+      ctx.roundRect(l.x - 20, handleY - 9, 40, 18, 6);
+      ctx.fill();
+      ctx.strokeStyle = "#10171c";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Status LED
+      ctx.fillStyle = l.on ? l.color : "#2f3d45";
+      ctx.beginPath();
+      ctx.arc(l.x, l.y + 38, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Label
+      ctx.textAlign = "center";
+      ctx.font = "700 10px system-ui, sans-serif";
+      ctx.fillStyle = "#d9e4ea";
+      ctx.fillText(l.label, l.x, l.y + 56);
+    }
+  }
+
+  _drawTrayRack(ctx) {
+    const rx = 1010;
+    const ry = 250;
+    const rw = 210;
+    const rh = 304;
+
+    // Rack frame
+    ctx.fillStyle = "#1c262d";
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, rw, rh, 10);
+    ctx.fill();
+    ctx.strokeStyle = "#364752";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.font = "700 12px system-ui, sans-serif";
+    ctx.fillStyle = "#d9e4ea";
+    ctx.fillText("SEALED TRAYS", rx + rw / 2, ry + 26);
+
+    for (const t of this.trays) {
+      const bg =
+        t.state === "STERILE"
+          ? "#1e3d3a"
+          : t.loaded
+            ? "#243a47"
+            : "#2a353d";
+      const accent =
+        t.state === "STERILE"
+          ? "#3ec1b0"
+          : t.loaded
+            ? "#4fc3f7"
+            : "#b08d57";
+
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.roundRect(t.x, t.y, t.w, t.h, 7);
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Side latch clips
+      ctx.fillStyle = "#8fa3b0";
+      ctx.fillRect(t.x - 4, t.y + 14, 6, 20);
+      ctx.fillRect(t.x + t.w - 2, t.y + 14, 6, 20);
+
+      // Tray ID & status
+      ctx.textAlign = "left";
+      ctx.font = "700 13px monospace";
+      ctx.fillStyle = "#e6eef2";
+      ctx.fillText(t.id, t.x + 14, t.y + 29);
+
+      ctx.textAlign = "right";
+      ctx.font = "700 10px system-ui, sans-serif";
+      ctx.fillStyle = accent;
+      ctx.fillText(t.state, t.x + t.w - 14, t.y + 28);
+    }
+
+    // Small instruction note
+    ctx.textAlign = "center";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.fillStyle = "#8fa3b0";
+    const sealed = this.levers[0].on;
+    ctx.fillText(
+      sealed ? "Unseal hatch to swap" : "Click tray to load/unload",
+      rx + rw / 2,
+      ry + rh + 20
+    );
+  }
+
+  _drawSteam(ctx) {
+    for (const p of this.steam) {
+      const a = (p.life / p.maxLife) * 0.35;
+      ctx.fillStyle = `rgba(220, 238, 242, ${a})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  _drawTopTitleBar(ctx) {
+    ctx.textAlign = "left";
+    ctx.font = "700 18px system-ui, sans-serif";
+    ctx.fillStyle = "#e6eef2";
+    ctx.fillText("MONSOON AUTOCLAVE", 96, 40);
+
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.fillStyle = "#8fa3b0";
+    ctx.fillText("Click valves, levers & trays to operate", 322, 39);
+  }
+}
