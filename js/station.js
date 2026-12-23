@@ -261,6 +261,7 @@ class AutoclaveStation {
     this._drawStationBackdrop(ctx);
     this._drawPipes(ctx);
     this._drawCentralAutoclave(ctx);
+    this._drawPressureMeter(ctx);
     this._drawValves(ctx);
     this._drawConsoleAndLevers(ctx);
     this._drawTrayRack(ctx);
@@ -536,6 +537,90 @@ class AutoclaveStation {
     ctx.fillRect(barX, barY, barW, 8);
     ctx.fillStyle = "#3ec1b0";
     ctx.fillRect(barX, barY, barW * this.cycleProgress, 8);
+  }
+
+  _drawPressureMeter(ctx) {
+    const x = 900;
+    const y = 266;
+    const w = 68;
+    const h = 236;
+
+    // Zone thresholds (0..1)
+    const lowEnd = 0.35;
+    const safeEnd = 0.78;
+    const zone =
+      this.pressure >= safeEnd
+        ? "CRITICAL"
+        : this.pressure >= lowEnd
+          ? "SAFE"
+          : "LOW";
+    const zoneColor =
+      zone === "CRITICAL" ? "#ef6c57" : zone === "SAFE" ? "#3ec1b0" : "#4fa8c9";
+
+    // Outer housing
+    ctx.fillStyle = "#162027";
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 8);
+    ctx.fill();
+    ctx.strokeStyle =
+      zone === "CRITICAL"
+        ? `rgba(239, 108, 87, ${0.55 + Math.sin(this.time * 10) * 0.45})`
+        : "#364752";
+    ctx.lineWidth = zone === "CRITICAL" ? 2.5 : 2;
+    ctx.stroke();
+
+    // Header label
+    ctx.textAlign = "center";
+    ctx.font = "700 9px system-ui, sans-serif";
+    ctx.fillStyle = "#8fa3b0";
+    ctx.fillText("PRESSURE", x + w / 2, y + 16);
+
+    // Inner meter track
+    const tx = x + 16;
+    const ty = y + 26;
+    const tw = 22;
+    const th = 166;
+
+    const critH = th * (1 - safeEnd);
+    const safeH = th * (safeEnd - lowEnd);
+    const lowH = th * lowEnd;
+
+    // Zone backgrounds (top = CRITICAL, mid = SAFE, bottom = LOW)
+    ctx.fillStyle = "rgba(239, 108, 87, 0.25)";
+    ctx.fillRect(tx, ty, tw, critH);
+    ctx.fillStyle = "rgba(62, 193, 176, 0.22)";
+    ctx.fillRect(tx, ty + critH, tw, safeH);
+    ctx.fillStyle = "rgba(79, 168, 201, 0.22)";
+    ctx.fillRect(tx, ty + critH + safeH, tw, lowH);
+
+    // Active filled pressure level
+    const fillH = Math.max(2, th * this.pressure);
+    ctx.fillStyle = zoneColor;
+    ctx.fillRect(tx + 3, ty + th - fillH, tw - 6, fillH);
+
+    // Track border
+    ctx.strokeStyle = "#2b3b45";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(tx, ty, tw, th);
+
+    // Zone labels on right side
+    ctx.textAlign = "left";
+    ctx.font = "700 8px system-ui, sans-serif";
+    ctx.fillStyle = "#ef6c57";
+    ctx.fillText("CRIT", tx + tw + 4, ty + critH * 0.5 + 3);
+    ctx.fillStyle = "#3ec1b0";
+    ctx.fillText("SAFE", tx + tw + 4, ty + critH + safeH * 0.5 + 3);
+    ctx.fillStyle = "#4fa8c9";
+    ctx.fillText("LOW", tx + tw + 4, ty + critH + safeH + lowH * 0.5 + 3);
+
+    // Bottom zone status badge & PSI readout
+    ctx.textAlign = "center";
+    ctx.font = "700 11px monospace";
+    ctx.fillStyle = "#e6eef2";
+    ctx.fillText(`${(this.pressure * 30).toFixed(1)}`, x + w / 2, y + h - 22);
+    ctx.font = "700 9px system-ui, sans-serif";
+    ctx.fillStyle = zoneColor;
+    ctx.fillText(zone, x + w / 2, y + h - 9);
   }
 
   _drawValves(ctx) {
