@@ -669,14 +669,16 @@ class AutoclaveStation {
       ctx.fill();
       ctx.restore();
 
-      // Label & state pill
+      // Label & state pill with live pressure effect
       ctx.textAlign = "center";
       ctx.font = "700 11px system-ui, sans-serif";
       ctx.fillStyle = "#e6eef2";
       ctx.fillText(`${v.label} [${v.key}]`, v.x, v.y + v.r + 22);
       ctx.font = "600 10px system-ui, sans-serif";
+      const effect =
+        v.id === "inlet" ? "+PSI" : v.id === "bleed" ? "−PSI" : "−−PSI";
       ctx.fillStyle = v.open ? "#3ec1b0" : "#8fa3b0";
-      ctx.fillText(v.open ? "OPEN" : "CLOSED", v.x, v.y + v.r + 36);
+      ctx.fillText(v.open ? `OPEN (${effect})` : "CLOSED", v.x, v.y + v.r + 36);
     }
   }
 
