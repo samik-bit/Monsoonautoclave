@@ -50,20 +50,15 @@
           <div id="menu-levels" class="menu-panel hidden">
             <h2 class="panel-title">LEVEL SELECTION</h2>
             <div class="level-grid">
-              <button class="level-card active" type="button" data-level="1" data-name="Level 1 — Light Drizzle">
-                <span class="level-badge">LEVEL 01</span>
+              <button id="level-card-1" class="level-card active" type="button" data-level="1" data-name="Level 1 — Light Drizzle">
+                <span class="level-badge">LEVEL 01 • UNLOCKED</span>
                 <strong>Light Drizzle</strong>
-                <span class="level-desc">Calm monsoon flow. Ideal for learning valve &amp; tray cycles.</span>
+                <span class="level-desc">Calm monsoon flow. Complete sterilization to unlock Level 02.</span>
               </button>
-              <button class="level-card" type="button" data-level="2" data-name="Level 2 — Monsoon Squall">
-                <span class="level-badge">LEVEL 02</span>
+              <button id="level-card-2" class="level-card locked" type="button" data-level="2" data-name="Level 2 — Monsoon Squall" disabled>
+                <span id="level-2-badge" class="level-badge badge-locked">LEVEL 02 • LOCKED</span>
                 <strong>Monsoon Squall</strong>
-                <span class="level-desc">Faster steam buildup. Keep a close eye on the PSI gauge.</span>
-              </button>
-              <button class="level-card" type="button" data-level="3" data-name="Level 3 — Cloudburst Surge">
-                <span class="level-badge">LEVEL 03</span>
-                <strong>Cloudburst Surge</strong>
-                <span class="level-desc">Heavy storm pressure. Quick venting &amp; precision required.</span>
+                <span class="level-desc">Faster steam buildup &amp; storm surges. Complete Level 01 to unlock.</span>
               </button>
             </div>
             <div class="panel-footer">

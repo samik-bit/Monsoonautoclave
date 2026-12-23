@@ -69,8 +69,32 @@ async function bootstrap() {
     btn.addEventListener("click", () => showPanel("home"));
   });
 
+  const levelCard2 = document.getElementById("level-card-2");
+  const level2Badge = document.getElementById("level-2-badge");
+  let level2Unlocked = localStorage.getItem("monsoon_autoclave_level2_unlocked") === "true";
+
+  function applyLevelUnlockUI() {
+    if (level2Unlocked) {
+      levelCard2.classList.remove("locked");
+      levelCard2.disabled = false;
+      level2Badge.textContent = "LEVEL 02 • UNLOCKED";
+      level2Badge.classList.remove("badge-locked");
+    }
+  }
+
+  window.unlockLevel2 = function () {
+    if (!level2Unlocked) {
+      level2Unlocked = true;
+      localStorage.setItem("monsoon_autoclave_level2_unlocked", "true");
+      applyLevelUnlockUI();
+    }
+  };
+
+  applyLevelUnlockUI();
+
   document.querySelectorAll(".level-card").forEach((card) => {
     card.addEventListener("click", () => {
+      if (card.disabled || card.classList.contains("locked")) return;
       document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("active"));
       card.classList.add("active");
       selectedLevel = Number(card.dataset.level) || 1;

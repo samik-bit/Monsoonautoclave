@@ -97,6 +97,9 @@ class AutoclaveStation {
         for (const t of this.trays) {
           if (t.loaded) t.state = "STERILE";
         }
+        if (typeof window.unlockLevel2 === "function") {
+          window.unlockLevel2();
+        }
       }
     } else if ((inlet || cycleOn) && sealed) {
       this.status = "PRESSURIZING";
