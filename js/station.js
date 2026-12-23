@@ -23,6 +23,11 @@ class AutoclaveStation {
       status: "IDLE",
     };
 
+    // Rising monsoon water level system (steps up every 10 seconds)
+    this.waterLevel = 0; // 0..1 (0 = dry deck, 1 = console fully submerged)
+    this.waterTimer = 10; // countdown to next rise (seconds)
+    this.waterStatus = "RISING"; // RISING | DRAINING | FLOODED
+
     // Steam particles rising inside/around the station
     this.steam = [];
 
@@ -80,6 +85,25 @@ class AutoclaveStation {
     for (const l of this.levers) {
       const target = l.on ? 1 : 0;
       l.anim += (target - l.anim) * Math.min(1, dt * 10);
+    }
+
+    // Update rising monsoon water level (rises every 10 seconds)
+    const sluiceOpen = this.levers[2].on;
+    this.waterTimer -= dt;
+    if (this.waterTimer <= 0) {
+      this.waterTimer = 10;
+      if (sluiceOpen) {
+        const riseStep = this.level === 2 ? 0.28 : 0.2;
+        this.waterLevel = Math.min(1, this.waterLevel + riseStep);
+      }
+    }
+    if (!sluiceOpen) {
+      this.waterLevel = Math.max(0, this.waterLevel - dt * 0.06);
+      this.waterStatus = this.waterLevel > 0.02 ? "DRAINING" : "DRY";
+    } else if (this.waterLevel >= 0.72) {
+      this.waterStatus = "FLOODED";
+    } else {
+      this.waterStatus = "RISING";
     }
 
     // Update pressure & temperature simulation
@@ -316,10 +340,91 @@ class AutoclaveStation {
     this._drawValves(ctx);
     this._drawConsoleAndLevers(ctx);
     this._drawTrayRack(ctx);
+    this._drawFloodWater(ctx);
     this._drawNodeB(ctx);
     this._drawGuidedObjectives(ctx);
     this._drawSteam(ctx);
     this._drawTopTitleBar(ctx);
+  }
+
+  _drawFloodWater(ctx) {
+    if (this.waterLevel <= 0.005) {
+      this._drawWaterGauge(ctx);
+      return;
+    }
+
+    const maxFloodH = 195; // rises up across the entire lower console
+    const floodH = maxFloodH * this.waterLevel;
+    const surfaceY = CONFIG.HEIGHT - floodH;
+
+    // Translucent monsoon floodwater overlay
+    const wGrad = ctx.createLinearGradient(0, surfaceY, 0, CONFIG.HEIGHT);
+    wGrad.addColorStop(0, "rgba(38, 128, 142, 0.52)");
+    wGrad.addColorStop(1, "rgba(12, 46, 56, 0.82)");
+    ctx.fillStyle = wGrad;
+    ctx.fillRect(0, surfaceY, CONFIG.WIDTH, floodH);
+
+    // Rippling animated waterline
+    ctx.strokeStyle = "rgba(175, 232, 240, 0.75)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let x = 0; x <= CONFIG.WIDTH; x += 24) {
+      const wy = surfaceY + Math.sin(this.time * 3.2 + x * 0.03) * 3;
+      if (x === 0) ctx.moveTo(x, wy);
+      else ctx.lineTo(x, wy);
+    }
+    ctx.stroke();
+
+    // Submerged lever warning if water covers the control levers
+    if (surfaceY < 626) {
+      ctx.fillStyle = "rgba(15, 24, 31, 0.85)";
+      ctx.beginPath();
+      ctx.roundRect(246, 496, 350, 26, 6);
+      ctx.fill();
+      ctx.strokeStyle = "#ef6c57";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.fillStyle = "#ef6c57";
+      ctx.fillText(
+        "⚠ LEVERS SUBMERGED — CLOSE SLUICE FEED [D] TO DRAIN",
+        421,
+        513
+      );
+    }
+
+    this._drawWaterGauge(ctx);
+  }
+
+  _drawWaterGauge(ctx) {
+    const x = 640;
+    const y = 556;
+    const w = 240;
+    const h = 44;
+
+    ctx.fillStyle = "rgba(15, 24, 31, 0.86)";
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 7);
+    ctx.fill();
+    ctx.strokeStyle = this.waterStatus === "FLOODED" ? "#ef6c57" : "#364752";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.font = "700 10px system-ui, sans-serif";
+    ctx.fillStyle = "#8fa3b0";
+    ctx.fillText(`WATER LEVEL • ${this.waterStatus}`, x + 12, y + 16);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#4fc3f7";
+    ctx.fillText(`+RISE IN ${Math.ceil(this.waterTimer)}s`, x + w - 12, y + 16);
+
+    // Fill bar
+    ctx.fillStyle = "#0e151a";
+    ctx.fillRect(x + 12, y + 24, w - 24, 10);
+    ctx.fillStyle = this.waterLevel >= 0.72 ? "#ef6c57" : "#4fa8c9";
+    ctx.fillRect(x + 12, y + 24, (w - 24) * this.waterLevel, 10);
   }
 
   _drawNodeB(ctx) {
