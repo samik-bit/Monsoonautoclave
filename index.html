@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monsoon Autoclave</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main id="game-shell">
+    <div id="canvas-container">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Monsoon Autoclave Game Canvas"></canvas>
+
+      <div id="hud-overlay" aria-live="polite">
+        <div id="fps-counter">FPS: --</div>
+      </div>
+
+      <div id="loading-overlay" class="overlay">
+        <div class="overlay-card">
+          <h1>Monsoon Autoclave</h1>
+          <p id="loading-status">Initializing canvas...</p>
+          <div class="progress-track">
+            <div id="loading-bar" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Core Scripts -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
