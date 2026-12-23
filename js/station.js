@@ -375,6 +375,41 @@ class AutoclaveStation {
     }
     ctx.stroke();
 
+    // Flowing horizontal current streaks inside floodwater
+    ctx.fillStyle = "rgba(195, 240, 245, 0.22)";
+    for (let i = 0; i < 14; i++) {
+      const fx = ((i * 110 + this.time * 85) % (CONFIG.WIDTH + 120)) - 60;
+      const fy = surfaceY + 14 + (i % 4) * Math.max(10, (floodH - 20) / 4);
+      if (fy < CONFIG.HEIGHT - 6) {
+        ctx.fillRect(fx, fy, 42, 2.5);
+      }
+    }
+
+    // Overflow waterfalls & splash foam when water level is high
+    if (this.waterLevel >= 0.6) {
+      const overflowAlpha = Math.min(0.75, (this.waterLevel - 0.55) * 1.4);
+      ctx.fillStyle = `rgba(120, 210, 224, ${overflowAlpha})`;
+      // Left & right deck overflow streams pouring down
+      ctx.fillRect(72, 68, 14, CONFIG.HEIGHT - 68);
+      ctx.fillRect(CONFIG.WIDTH - 56, 68, 14, CONFIG.HEIGHT - 68);
+
+      // Animated falling overflow streaks
+      ctx.fillStyle = `rgba(220, 248, 252, ${overflowAlpha})`;
+      for (let k = 0; k < 8; k++) {
+        const sy = 68 + ((this.time * 220 + k * 90) % (CONFIG.HEIGHT - 80));
+        ctx.fillRect(76, sy, 4, 24);
+        ctx.fillRect(CONFIG.WIDTH - 52, sy + 18, 4, 24);
+      }
+
+      // Splash foam at water contact points
+      ctx.fillStyle = "rgba(220, 245, 248, 0.6)";
+      const splashR = 10 + Math.sin(this.time * 9) * 3;
+      ctx.beginPath();
+      ctx.arc(79, surfaceY, splashR, 0, Math.PI * 2);
+      ctx.arc(CONFIG.WIDTH - 49, surfaceY, splashR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Submerged lever warning if water covers the control levers
     if (surfaceY < 626) {
       ctx.fillStyle = "rgba(15, 24, 31, 0.85)";
