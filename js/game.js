@@ -6,12 +6,29 @@ class Game {
     this.assets = assets;
     this.input = input;
 
-    this.state = "playing"; // playing | paused
+    this.state = "menu"; // menu | playing | paused
+    this.level = 1;
     this.environment = new MonsoonEnvironment();
     this.station = new AutoclaveStation();
   }
 
+  startLevel(level = 1) {
+    this.level = level;
+    this.state = "playing";
+  }
+
+  returnToMenu() {
+    this.state = "menu";
+  }
+
   update(dt) {
+    if (this.state === "menu") {
+      // Keep the monsoon background alive behind the opening screen
+      this.environment.update(dt, this.input);
+      this.input.endFrame();
+      return;
+    }
+
     if (this.input.wasKeyPressed("Space")) {
       this.state = this.state === "playing" ? "paused" : "playing";
     }
@@ -29,8 +46,10 @@ class Game {
     // Background: monsoon hillside paddy sluice environment
     this.environment.render(ctx);
 
-    // Foreground: central autoclave station screen
-    this.station.render(ctx);
+    if (this.state !== "menu") {
+      // Foreground: central autoclave station screen
+      this.station.render(ctx);
+    }
 
     if (this.state === "paused") {
       ctx.fillStyle = "rgba(11, 16, 20, 0.45)";

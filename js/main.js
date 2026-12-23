@@ -29,7 +29,57 @@ async function bootstrap() {
     },
   });
 
+  const menuOverlay = document.getElementById("menu-overlay");
+  const menuPanels = {
+    home: document.getElementById("menu-home"),
+    levels: document.getElementById("menu-levels"),
+    howto: document.getElementById("menu-howto"),
+    rules: document.getElementById("menu-rules"),
+  };
+  const selectedLevelLabel = document.getElementById("selected-level-label");
+  let selectedLevel = 1;
+
+  function showPanel(name) {
+    Object.entries(menuPanels).forEach(([key, el]) => {
+      el.classList.toggle("hidden", key !== name);
+    });
+  }
+
+  function launchGame() {
+    menuOverlay.classList.add("hidden");
+    game.startLevel(selectedLevel);
+  }
+
+  document.getElementById("btn-play").addEventListener("click", launchGame);
+  document.getElementById("btn-play-from-levels").addEventListener("click", launchGame);
+  document.getElementById("btn-levels").addEventListener("click", () => showPanel("levels"));
+  document.getElementById("btn-howto").addEventListener("click", () => showPanel("howto"));
+  document.getElementById("btn-rules").addEventListener("click", () => showPanel("rules"));
+
+  document.querySelectorAll(".btn-back").forEach((btn) => {
+    btn.addEventListener("click", () => showPanel("home"));
+  });
+
+  document.querySelectorAll(".level-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("active"));
+      card.classList.add("active");
+      selectedLevel = Number(card.dataset.level) || 1;
+      selectedLevelLabel.textContent = card.dataset.name;
+    });
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Escape" && game.state !== "menu") {
+      game.returnToMenu();
+      showPanel("home");
+      menuOverlay.classList.remove("hidden");
+    }
+  });
+
   loadingOverlay.classList.add("hidden");
+  showPanel("home");
+  menuOverlay.classList.remove("hidden");
   engine.start();
 }
 

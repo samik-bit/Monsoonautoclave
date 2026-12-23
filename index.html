@@ -24,6 +24,83 @@
           </div>
         </div>
       </div>
+
+      <div id="menu-overlay" class="overlay menu-backdrop hidden" role="dialog" aria-label="Main Menu">
+        <div class="menu-card">
+          <div id="menu-home" class="menu-panel">
+            <div class="menu-eyebrow">HILLSIDE PADDY SLUICE STATION</div>
+            <h1 class="menu-title">MONSOON AUTOCLAVE</h1>
+            <p class="menu-intro">
+              Operate the hillside steam sterilization station through peak monsoon storms.
+              Manage sluice feeds, balance steam valves, lock the hatch, and sterilize sealed
+              trays before pressure surges overwhelm the chamber.
+            </p>
+
+            <div class="menu-actions">
+              <button id="btn-play" class="btn btn-primary" type="button">PLAY</button>
+              <div class="menu-secondary-row">
+                <button id="btn-levels" class="btn" type="button">LEVEL SELECT</button>
+                <button id="btn-howto" class="btn" type="button">HOW TO PLAY</button>
+                <button id="btn-rules" class="btn" type="button">RULES &amp; REGS</button>
+              </div>
+            </div>
+            <p class="menu-selected-level">Selected: <span id="selected-level-label">Level 1 — Light Drizzle</span></p>
+          </div>
+
+          <div id="menu-levels" class="menu-panel hidden">
+            <h2 class="panel-title">LEVEL SELECTION</h2>
+            <div class="level-grid">
+              <button class="level-card active" type="button" data-level="1" data-name="Level 1 — Light Drizzle">
+                <span class="level-badge">LEVEL 01</span>
+                <strong>Light Drizzle</strong>
+                <span class="level-desc">Calm monsoon flow. Ideal for learning valve &amp; tray cycles.</span>
+              </button>
+              <button class="level-card" type="button" data-level="2" data-name="Level 2 — Monsoon Squall">
+                <span class="level-badge">LEVEL 02</span>
+                <strong>Monsoon Squall</strong>
+                <span class="level-desc">Faster steam buildup. Keep a close eye on the PSI gauge.</span>
+              </button>
+              <button class="level-card" type="button" data-level="3" data-name="Level 3 — Cloudburst Surge">
+                <span class="level-badge">LEVEL 03</span>
+                <strong>Cloudburst Surge</strong>
+                <span class="level-desc">Heavy storm pressure. Quick venting &amp; precision required.</span>
+              </button>
+            </div>
+            <div class="panel-footer">
+              <button class="btn btn-back" type="button">BACK</button>
+              <button id="btn-play-from-levels" class="btn btn-primary" type="button">PLAY SELECTED</button>
+            </div>
+          </div>
+
+          <div id="menu-howto" class="menu-panel hidden">
+            <h2 class="panel-title">HOW TO PLAY</h2>
+            <ul class="info-list">
+              <li><strong>Mouse:</strong> Hover over any steam valve, control lever, or tray and click to operate.</li>
+              <li><strong>Valves:</strong> Press <code>Q</code> (Steam In), <code>W</code> (Bleed), or <code>E</code> (Exhaust).</li>
+              <li><strong>Levers:</strong> Press <code>A</code> (Hatch Seal), <code>S</code> (Cycle Power), or <code>D</code> (Sluice Feed).</li>
+              <li><strong>Sealed Trays:</strong> Press <code>1</code>–<code>4</code> (or click) when the hatch is <em>unsealed</em> to load/unload.</li>
+              <li><strong>Quick-Vent &amp; Pause:</strong> Press <code>R</code> to quick-vent, <code>Space</code> to pause, <code>Esc</code> for Menu.</li>
+            </ul>
+            <div class="panel-footer">
+              <button class="btn btn-back" type="button">BACK</button>
+            </div>
+          </div>
+
+          <div id="menu-rules" class="menu-panel hidden">
+            <h2 class="panel-title">RULES &amp; REGULATIONS</h2>
+            <ul class="info-list">
+              <li><strong>Seal Before Pressurizing:</strong> Always engage <em>HATCH SEAL</em> before opening <em>STEAM IN</em>.</li>
+              <li><strong>Tray Safety:</strong> Sealed trays can only be loaded or unloaded when the chamber is unsealed.</li>
+              <li><strong>Pressure Monitoring:</strong> Do not leave the chamber unattended above 23 PSI (red zone).</li>
+              <li><strong>Sterilization Target:</strong> Maintain Cycle Power while sealed above 72% pressure to sterilize trays.</li>
+              <li><strong>Emergency Venting:</strong> Open <em>EXHAUST</em> (<code>E</code>) or press <code>R</code> immediately during surges.</li>
+            </ul>
+            <div class="panel-footer">
+              <button class="btn btn-back" type="button">BACK</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 
