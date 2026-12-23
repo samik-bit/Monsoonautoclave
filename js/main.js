@@ -128,6 +128,16 @@ async function bootstrap() {
     menuOverlay.classList.remove("hidden");
   });
 
+  document.getElementById("btn-victory-replay").addEventListener("click", () => {
+    victoryOverlay.classList.add("hidden");
+    selectedLevel = 1;
+    selectedLevelName = "Level 1 — Light Drizzle";
+    selectedLevelLabel.textContent = selectedLevelName;
+    document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("active"));
+    document.getElementById("level-card-1").classList.add("active");
+    game.startLevel(1);
+  });
+
   document.getElementById("btn-victory-continue").addEventListener("click", () => {
     victoryOverlay.classList.add("hidden");
     window.unlockLevel2();

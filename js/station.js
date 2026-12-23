@@ -118,7 +118,7 @@ class AutoclaveStation {
           }
         }
         this.stageComplete = true;
-        if (typeof window.unlockLevel2 === "function") {
+        if (this.level === 1 && typeof window.unlockLevel2 === "function") {
           window.unlockLevel2();
         }
         if (typeof window.onStageVictory === "function") {
