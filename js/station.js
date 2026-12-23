@@ -10,6 +10,8 @@ class AutoclaveStation {
     this.time = 0;
     this.level = 1;
     this.stageComplete = false;
+    this.stageFailed = false;
+    this.criticalTimer = 0;
 
     // Chamber telemetry (Primary Node A)
     this.pressure = 0.22; // 0..1 (maps to 0..30 PSI)
@@ -59,6 +61,30 @@ class AutoclaveStation {
 
   update(dt, input) {
     this.time += dt;
+
+    if (this.stageComplete || this.stageFailed) return;
+
+    // Track critical over-pressure or full console flood failure
+    if (this.pressure >= 0.94) {
+      this.criticalTimer += dt;
+      if (this.criticalTimer >= 3.5) {
+        this.stageFailed = true;
+        if (typeof window.onStageFailure === "function") {
+          window.onStageFailure("Chamber pressure remained in the CRITICAL zone for too long.");
+        }
+        return;
+      }
+    } else {
+      this.criticalTimer = Math.max(0, this.criticalTimer - dt * 0.5);
+    }
+
+    if (this.waterLevel >= 0.98) {
+      this.stageFailed = true;
+      if (typeof window.onStageFailure === "function") {
+        window.onStageFailure("Monsoon floodwater completely submerged the control console.");
+      }
+      return;
+    }
 
     // Keyboard controls
     this._handleKeyboard(input);

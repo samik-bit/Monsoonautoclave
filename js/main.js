@@ -114,11 +114,18 @@ async function bootstrap() {
   const victoryOverlay = document.getElementById("victory-overlay");
   const victoryScoreEl = document.getElementById("victory-score");
   const victoryPerfEl = document.getElementById("victory-performance");
+  const failureOverlay = document.getElementById("failure-overlay");
+  const failureReasonEl = document.getElementById("failure-reason");
 
   window.onStageVictory = function ({ score, performance }) {
     victoryScoreEl.textContent = score;
     victoryPerfEl.textContent = performance;
     victoryOverlay.classList.remove("hidden");
+  };
+
+  window.onStageFailure = function (reason) {
+    failureReasonEl.textContent = reason || "Station safety limits were exceeded.";
+    failureOverlay.classList.remove("hidden");
   };
 
   document.getElementById("btn-victory-menu").addEventListener("click", () => {
@@ -130,12 +137,19 @@ async function bootstrap() {
 
   document.getElementById("btn-victory-replay").addEventListener("click", () => {
     victoryOverlay.classList.add("hidden");
-    selectedLevel = 1;
-    selectedLevelName = "Level 1 — Light Drizzle";
-    selectedLevelLabel.textContent = selectedLevelName;
-    document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("active"));
-    document.getElementById("level-card-1").classList.add("active");
-    game.startLevel(1);
+    game.startLevel(game.level);
+  });
+
+  document.getElementById("btn-failure-menu").addEventListener("click", () => {
+    failureOverlay.classList.add("hidden");
+    game.returnToMenu();
+    showPanel("home");
+    menuOverlay.classList.remove("hidden");
+  });
+
+  document.getElementById("btn-failure-retry").addEventListener("click", () => {
+    failureOverlay.classList.add("hidden");
+    game.startLevel(game.level);
   });
 
   document.getElementById("btn-victory-continue").addEventListener("click", () => {

@@ -16,7 +16,10 @@ class Game {
     this.level = level;
     this.station.level = level;
     this.station.stageComplete = false;
+    this.station.stageFailed = false;
+    this.station.criticalTimer = 0;
     this.station.cycleProgress = 0;
+    this.station.pressure = 0.22;
     this.station.waterLevel = 0;
     this.station.waterTimer = 10;
     this.state = "playing";
