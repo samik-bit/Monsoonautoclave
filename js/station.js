@@ -59,6 +59,49 @@ class AutoclaveStation {
     ];
   }
 
+  reset(level = 1) {
+    this.level = level;
+    this.time = 0;
+    this.stageComplete = false;
+    this.stageFailed = false;
+    this.criticalTimer = 0;
+    this.pressure = 0.22;
+    this.temp = 42;
+    this.cycleProgress = 0;
+    this.status = "IDLE";
+    this.nodeB = { pressure: 0.28, status: "IDLE" };
+    this.waterLevel = 0;
+    this.waterTimer = 10;
+    this.waterStatus = "RISING";
+    this.steam = [];
+
+    for (const v of this.valves) {
+      v.open = false;
+      v.angle = 0;
+      v.targetAngle = 0;
+    }
+
+    this.levers[0].on = false;
+    this.levers[0].anim = 0;
+    this.levers[1].on = false;
+    this.levers[1].anim = 0;
+    this.levers[2].on = true;
+    this.levers[2].anim = 1;
+
+    this.trays[0].state = "SEALED";
+    this.trays[0].loaded = false;
+    this.trays[0].progress = 0;
+    this.trays[1].state = "LOADED";
+    this.trays[1].loaded = true;
+    this.trays[1].progress = 0;
+    this.trays[2].state = "SEALED";
+    this.trays[2].loaded = false;
+    this.trays[2].progress = 0;
+    this.trays[3].state = "STERILE";
+    this.trays[3].loaded = false;
+    this.trays[3].progress = 1;
+  }
+
   update(dt, input) {
     this.time += dt;
 

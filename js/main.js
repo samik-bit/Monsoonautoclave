@@ -112,9 +112,15 @@ async function bootstrap() {
 
   window.addEventListener("keydown", (e) => {
     if (e.code === "Escape" && game.state !== "menu") {
+      victoryOverlay.classList.add("hidden");
+      failureOverlay.classList.add("hidden");
       game.returnToMenu();
       showPanel("home");
       menuOverlay.classList.remove("hidden");
+    } else if (e.code === "KeyR" && e.shiftKey && game.state !== "menu") {
+      victoryOverlay.classList.add("hidden");
+      failureOverlay.classList.add("hidden");
+      game.startLevel(game.level);
     }
   });
 
