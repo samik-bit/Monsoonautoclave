@@ -64,11 +64,25 @@ body {
   color: var(--muted-color);
 }
 
-#fps-counter {
+#fps-counter,
+.hud-btn {
   background: rgba(11, 16, 20, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.08);
   padding: 3px 8px;
   border-radius: 4px;
+  color: var(--muted-color);
+  font-size: 12px;
+}
+
+.hud-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.hud-btn:hover {
+  border-color: var(--accent-color);
+  color: var(--text-color);
 }
 
 .overlay {

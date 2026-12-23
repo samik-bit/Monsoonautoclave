@@ -55,8 +55,15 @@ async function bootstrap() {
 
   function launchGame() {
     menuOverlay.classList.add("hidden");
+    sound.startAmbience();
     game.startLevel(selectedLevel);
   }
+
+  const muteBtn = document.getElementById("btn-mute");
+  muteBtn.addEventListener("click", () => {
+    const muted = sound.toggleMute();
+    muteBtn.textContent = muted ? "SOUND: OFF" : "SOUND: ON";
+  });
 
   document.getElementById("btn-play").addEventListener("click", openBriefing);
   document.getElementById("btn-play-from-levels").addEventListener("click", openBriefing);
@@ -118,12 +125,14 @@ async function bootstrap() {
   const failureReasonEl = document.getElementById("failure-reason");
 
   window.onStageVictory = function ({ score, performance }) {
+    sound.playVictory();
     victoryScoreEl.textContent = score;
     victoryPerfEl.textContent = performance;
     victoryOverlay.classList.remove("hidden");
   };
 
   window.onStageFailure = function (reason) {
+    sound.playFailure();
     failureReasonEl.textContent = reason || "Station safety limits were exceeded.";
     failureOverlay.classList.remove("hidden");
   };

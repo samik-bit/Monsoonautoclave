@@ -308,6 +308,10 @@ class AutoclaveStation {
     if (!v) return;
     v.open = !v.open;
     v.targetAngle += v.open ? Math.PI * 1.25 : -Math.PI * 1.25;
+    if (typeof sound !== "undefined") {
+      sound.playValve();
+      if (v.open) sound.playSteam();
+    }
   }
 
   _toggleLever(l) {
@@ -316,6 +320,7 @@ class AutoclaveStation {
     if (l.id === "cycle" && l.on) {
       this.cycleProgress = 0;
     }
+    if (typeof sound !== "undefined") sound.playLever();
   }
 
   _toggleTray(t) {
@@ -326,6 +331,7 @@ class AutoclaveStation {
     } else if (t.state === "LOADED") {
       t.state = "SEALED";
     }
+    if (typeof sound !== "undefined") sound.playTray();
   }
 
   _handleClick(x, y) {
