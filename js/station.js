@@ -11,11 +11,17 @@ class AutoclaveStation {
     this.level = 1;
     this.stageComplete = false;
 
-    // Chamber telemetry
+    // Chamber telemetry (Primary Node A)
     this.pressure = 0.22; // 0..1 (maps to 0..30 PSI)
     this.temp = 42; // °C
     this.cycleProgress = 0; // 0..1
     this.status = "IDLE"; // IDLE | PRESSURIZING | STERILIZING | VENTING
+
+    // Secondary Autoclave Node B (active in Level 2 multi-node mode)
+    this.nodeB = {
+      pressure: 0.28,
+      status: "IDLE",
+    };
 
     // Steam particles rising inside/around the station
     this.steam = [];
@@ -78,13 +84,35 @@ class AutoclaveStation {
 
     // Update pressure & temperature simulation
     let deltaP = 0;
-    if (inlet && sealed) deltaP += 0.16;
-    if (cycleOn && sealed) deltaP += 0.11;
+    if (inlet && sealed) deltaP += this.level === 2 ? 0.2 : 0.16;
+    if (cycleOn && sealed) deltaP += this.level === 2 ? 0.14 : 0.11;
     if (bleed) deltaP -= 0.12;
     if (vent) deltaP -= 0.28;
     if (!sealed) deltaP -= 0.22;
 
+    // Level 2 monsoon squall pressure gusts
+    if (this.level === 2 && sealed) {
+      deltaP += Math.sin(this.time * 1.1) * 0.045;
+    }
+
     this.pressure = Math.max(0.05, Math.min(1, this.pressure + deltaP * dt));
+
+    // Level 2: interconnected Node B pressure tracks manifold valves
+    if (this.level === 2) {
+      let deltaB = 0;
+      if (inlet) deltaB += 0.14;
+      if (bleed) deltaB -= 0.1;
+      if (vent) deltaB -= 0.26;
+      // Equalize slightly with Node A through cross-feed pipe
+      deltaB += (this.pressure - this.nodeB.pressure) * 0.22;
+      this.nodeB.pressure = Math.max(0.05, Math.min(1, this.nodeB.pressure + deltaB * dt));
+      this.nodeB.status =
+        this.nodeB.pressure >= 0.78
+          ? "CRIT"
+          : this.nodeB.pressure >= 0.35
+            ? "SAFE"
+            : "LOW";
+    }
 
     const targetTemp = 32 + this.pressure * 102; // up to ~134°C
     this.temp += (targetTemp - this.temp) * Math.min(1, dt * 1.4);
@@ -288,12 +316,104 @@ class AutoclaveStation {
     this._drawValves(ctx);
     this._drawConsoleAndLevers(ctx);
     this._drawTrayRack(ctx);
+    this._drawNodeB(ctx);
     this._drawGuidedObjectives(ctx);
     this._drawSteam(ctx);
     this._drawTopTitleBar(ctx);
   }
 
+  _drawNodeB(ctx) {
+    if (this.level !== 2) return;
+
+    const x = 90;
+    const y = 240;
+    const w = 152;
+    const h = 112;
+    const p = this.nodeB.pressure;
+    const color = p >= 0.78 ? "#ef6c57" : p >= 0.35 ? "#3ec1b0" : "#4fa8c9";
+
+    // Cross-feed steam pipe to primary valves
+    ctx.strokeStyle = "#3e525c";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(x + w, y + 40);
+    ctx.lineTo(290, 206);
+    ctx.stroke();
+
+    // Node B chamber housing
+    ctx.fillStyle = "#1c272e";
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 10);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.font = "700 10px system-ui, sans-serif";
+    ctx.fillStyle = "#e6eef2";
+    ctx.fillText("NODE B • AUX CHAMBER", x + w / 2, y + 20);
+
+    // Node B mini gauge bar
+    ctx.fillStyle = "#0e151a";
+    ctx.fillRect(x + 18, y + 34, w - 36, 14);
+    ctx.fillStyle = color;
+    ctx.fillRect(x + 20, y + 36, (w - 40) * p, 10);
+
+    ctx.font = "700 12px monospace";
+    ctx.fillStyle = "#e6eef2";
+    ctx.fillText(`${(p * 30).toFixed(1)} PSI`, x + w / 2, y + 72);
+
+    ctx.font = "700 10px system-ui, sans-serif";
+    ctx.fillStyle = color;
+    ctx.fillText(`INTERCONNECTED • ${this.nodeB.status}`, x + w / 2, y + 92);
+  }
+
   _drawGuidedObjectives(ctx) {
+    if (this.level === 2) {
+      const sterileCount = this.trays.filter((t) => t.state === "STERILE").length;
+      const bothSafe =
+        this.pressure >= 0.35 &&
+        this.pressure < 0.78 &&
+        this.nodeB.pressure >= 0.35 &&
+        this.nodeB.pressure < 0.78;
+      const x = 90;
+      const y = 86;
+      const w = 216;
+      const h = 116;
+
+      ctx.fillStyle = "rgba(15, 24, 31, 0.84)";
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 8);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(240, 183, 90, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.font = "700 10px system-ui, sans-serif";
+      ctx.fillStyle = "#f0b75a";
+      ctx.fillText("STAGE 2 • MULTI-NODE SQUALL", x + 12, y + 18);
+
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillStyle = bothSafe ? "#3ec1b0" : "#e6eef2";
+      ctx.fillText(
+        `${bothSafe ? "✓" : "○"} Both Nodes in SAFE PSI`,
+        x + 12,
+        y + 44
+      );
+      ctx.fillStyle = sterileCount >= 3 ? "#3ec1b0" : "#e6eef2";
+      ctx.fillText(
+        `${sterileCount >= 3 ? "✓" : "○"} Sterilize Trays: ${sterileCount}/3`,
+        x + 12,
+        y + 68
+      );
+      ctx.fillStyle = "#8fa3b0";
+      ctx.font = "10px system-ui, sans-serif";
+      ctx.fillText("Storm gusts active! Balance valves.", x + 12, y + 94);
+      return;
+    }
+
     if (this.level !== 1) return;
 
     const sealed = this.levers[0].on;
