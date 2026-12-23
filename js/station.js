@@ -1,5 +1,3 @@
-import { CONFIG } from "./config.js";
-
 /**
  * Main Game Screen:
  * - Central autoclave chamber with hatch, porthole, gauges, and status bar
@@ -7,7 +5,7 @@ import { CONFIG } from "./config.js";
  * - Interactive control levers (Seal, Cycle, Sluice) on an industrial console
  * - Interactive sealed trays rack (T-01 .. T-04)
  */
-export class AutoclaveStation {
+class AutoclaveStation {
   constructor() {
     this.time = 0;
 
@@ -20,31 +18,40 @@ export class AutoclaveStation {
     // Steam particles rising inside/around the station
     this.steam = [];
 
+    // Hover state for mouse feedback
+    this.hovered = null;
+
     // Interactive steam valves on overhead & side pipes
     this.valves = [
-      { id: "inlet", label: "STEAM IN", x: 320, y: 206, r: 30, open: false, angle: 0, targetAngle: 0, color: "#c95b45" },
-      { id: "bleed", label: "BLEED", x: 320, y: 368, r: 28, open: false, angle: 0, targetAngle: 0, color: "#d4a14c" },
-      { id: "vent", label: "EXHAUST", x: 960, y: 206, r: 30, open: false, angle: 0, targetAngle: 0, color: "#4d9aa6" },
+      { id: "inlet", label: "STEAM IN", key: "Q", x: 320, y: 206, r: 30, open: false, angle: 0, targetAngle: 0, color: "#c95b45" },
+      { id: "bleed", label: "BLEED", key: "W", x: 320, y: 368, r: 28, open: false, angle: 0, targetAngle: 0, color: "#d4a14c" },
+      { id: "vent", label: "EXHAUST", key: "E", x: 960, y: 206, r: 30, open: false, angle: 0, targetAngle: 0, color: "#4d9aa6" },
     ];
 
     // Interactive control levers on lower console
     this.levers = [
-      { id: "seal", label: "HATCH SEAL", x: 310, y: 598, on: false, anim: 0, color: "#3ec1b0" },
-      { id: "cycle", label: "CYCLE PWR", x: 420, y: 598, on: false, anim: 0, color: "#e5a93c" },
-      { id: "sluice", label: "SLUICE FEED", x: 530, y: 598, on: true, anim: 1, color: "#4fa8c9" },
+      { id: "seal", label: "HATCH SEAL", key: "A", x: 310, y: 598, on: false, anim: 0, color: "#3ec1b0" },
+      { id: "cycle", label: "CYCLE PWR", key: "S", x: 420, y: 598, on: false, anim: 0, color: "#e5a93c" },
+      { id: "sluice", label: "SLUICE FEED", key: "D", x: 530, y: 598, on: true, anim: 1, color: "#4fa8c9" },
     ];
 
     // Sealed trays on the right-side staging rack
     this.trays = [
-      { id: "T-01", state: "SEALED", loaded: false, x: 1030, y: 292, w: 170, h: 48 },
-      { id: "T-02", state: "LOADED", loaded: true, x: 1030, y: 356, w: 170, h: 48 },
-      { id: "T-03", state: "SEALED", loaded: false, x: 1030, y: 420, w: 170, h: 48 },
-      { id: "T-04", state: "STERILE", loaded: false, x: 1030, y: 484, w: 170, h: 48 },
+      { id: "T-01", key: "1", state: "SEALED", loaded: false, x: 1030, y: 292, w: 170, h: 48 },
+      { id: "T-02", key: "2", state: "LOADED", loaded: true, x: 1030, y: 356, w: 170, h: 48 },
+      { id: "T-03", key: "3", state: "SEALED", loaded: false, x: 1030, y: 420, w: 170, h: 48 },
+      { id: "T-04", key: "4", state: "STERILE", loaded: false, x: 1030, y: 484, w: 170, h: 48 },
     ];
   }
 
   update(dt, input) {
     this.time += dt;
+
+    // Keyboard controls
+    this._handleKeyboard(input);
+
+    // Mouse hover + cursor feedback
+    this._updateHover(input);
 
     if (input.pointer.justPressed) {
       this._handleClick(input.pointer.x, input.pointer.y);
@@ -122,14 +129,104 @@ export class AutoclaveStation {
     }
   }
 
+  _handleKeyboard(input) {
+    // Valves: Q / W / E
+    if (input.wasKeyPressed("KeyQ")) this._toggleValve(this.valves[0]);
+    if (input.wasKeyPressed("KeyW")) this._toggleValve(this.valves[1]);
+    if (input.wasKeyPressed("KeyE")) this._toggleValve(this.valves[2]);
+
+    // Control levers: A / S / D
+    if (input.wasKeyPressed("KeyA")) this._toggleLever(this.levers[0]);
+    if (input.wasKeyPressed("KeyS")) this._toggleLever(this.levers[1]);
+    if (input.wasKeyPressed("KeyD")) this._toggleLever(this.levers[2]);
+
+    // Sealed trays: 1 / 2 / 3 / 4
+    if (input.wasKeyPressed("Digit1")) this._toggleTray(this.trays[0]);
+    if (input.wasKeyPressed("Digit2")) this._toggleTray(this.trays[1]);
+    if (input.wasKeyPressed("Digit3")) this._toggleTray(this.trays[2]);
+    if (input.wasKeyPressed("Digit4")) this._toggleTray(this.trays[3]);
+
+    // Quick-vent / reset cycle: R
+    if (input.wasKeyPressed("KeyR")) {
+      this.valves[0].open = false;
+      this.valves[0].targetAngle = 0;
+      this.valves[1].open = false;
+      this.valves[1].targetAngle = 0;
+      this.valves[2].open = true;
+      this.valves[2].targetAngle = Math.PI * 1.25;
+      this.levers[1].on = false;
+      this.cycleProgress = 0;
+    }
+  }
+
+  _updateHover(input) {
+    const { x, y } = input.pointer;
+    let found = null;
+
+    for (const v of this.valves) {
+      const dx = x - v.x;
+      const dy = y - v.y;
+      if (dx * dx + dy * dy <= (v.r + 10) * (v.r + 10)) {
+        found = v.id;
+        break;
+      }
+    }
+
+    if (!found) {
+      for (const l of this.levers) {
+        if (x >= l.x - 36 && x <= l.x + 36 && y >= l.y - 46 && y <= l.y + 46) {
+          found = l.id;
+          break;
+        }
+      }
+    }
+
+    if (!found && !this.levers[0].on) {
+      for (const t of this.trays) {
+        if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) {
+          found = t.id;
+          break;
+        }
+      }
+    }
+
+    this.hovered = found;
+    if (input.canvas) {
+      input.canvas.style.cursor = found ? "pointer" : "default";
+    }
+  }
+
+  _toggleValve(v) {
+    if (!v) return;
+    v.open = !v.open;
+    v.targetAngle += v.open ? Math.PI * 1.25 : -Math.PI * 1.25;
+  }
+
+  _toggleLever(l) {
+    if (!l) return;
+    l.on = !l.on;
+    if (l.id === "cycle" && l.on) {
+      this.cycleProgress = 0;
+    }
+  }
+
+  _toggleTray(t) {
+    if (!t || this.levers[0].on) return; // only swap when hatch is unsealed
+    t.loaded = !t.loaded;
+    if (t.loaded) {
+      t.state = "LOADED";
+    } else if (t.state === "LOADED") {
+      t.state = "SEALED";
+    }
+  }
+
   _handleClick(x, y) {
     // Check steam valves
     for (const v of this.valves) {
       const dx = x - v.x;
       const dy = y - v.y;
       if (dx * dx + dy * dy <= (v.r + 10) * (v.r + 10)) {
-        v.open = !v.open;
-        v.targetAngle += v.open ? Math.PI * 1.25 : -Math.PI * 1.25;
+        this._toggleValve(v);
         return;
       }
     }
@@ -137,25 +234,16 @@ export class AutoclaveStation {
     // Check control levers
     for (const l of this.levers) {
       if (x >= l.x - 36 && x <= l.x + 36 && y >= l.y - 46 && y <= l.y + 46) {
-        l.on = !l.on;
-        if (l.id === "cycle" && l.on) {
-          this.cycleProgress = 0;
-        }
+        this._toggleLever(l);
         return;
       }
     }
 
     // Check sealed trays (only load/unload if hatch is unsealed)
-    const sealed = this.levers[0].on;
-    if (!sealed) {
+    if (!this.levers[0].on) {
       for (const t of this.trays) {
         if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) {
-          t.loaded = !t.loaded;
-          if (t.loaded) {
-            t.state = "LOADED";
-          } else if (t.state === "LOADED") {
-            t.state = "SEALED";
-          }
+          this._toggleTray(t);
           return;
         }
       }
@@ -375,8 +463,18 @@ export class AutoclaveStation {
 
   _drawValves(ctx) {
     for (const v of this.valves) {
+      const isHovered = this.hovered === v.id;
       ctx.save();
       ctx.translate(v.x, v.y);
+
+      // Hover highlight ring
+      if (isHovered) {
+        ctx.strokeStyle = "rgba(230, 238, 242, 0.7)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, v.r + 12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Backing collar
       ctx.fillStyle = "#1e2930";
@@ -413,7 +511,7 @@ export class AutoclaveStation {
       ctx.textAlign = "center";
       ctx.font = "700 11px system-ui, sans-serif";
       ctx.fillStyle = "#e6eef2";
-      ctx.fillText(v.label, v.x, v.y + v.r + 22);
+      ctx.fillText(`${v.label} [${v.key}]`, v.x, v.y + v.r + 22);
       ctx.font = "600 10px system-ui, sans-serif";
       ctx.fillStyle = v.open ? "#3ec1b0" : "#8fa3b0";
       ctx.fillText(v.open ? "OPEN" : "CLOSED", v.x, v.y + v.r + 36);
@@ -436,6 +534,8 @@ export class AutoclaveStation {
     ctx.fillText("CONTROL CONSOLE", 246, 558);
 
     for (const l of this.levers) {
+      const isHovered = this.hovered === l.id;
+
       // Lever slot
       ctx.fillStyle = "#0e151a";
       ctx.beginPath();
@@ -456,7 +556,7 @@ export class AutoclaveStation {
       ctx.beginPath();
       ctx.roundRect(l.x - 20, handleY - 9, 40, 18, 6);
       ctx.fill();
-      ctx.strokeStyle = "#10171c";
+      ctx.strokeStyle = isHovered ? "#e6eef2" : "#10171c";
       ctx.lineWidth = 2;
       ctx.stroke();
 
@@ -466,11 +566,11 @@ export class AutoclaveStation {
       ctx.arc(l.x, l.y + 38, 4.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Label
+      // Label with key badge
       ctx.textAlign = "center";
       ctx.font = "700 10px system-ui, sans-serif";
       ctx.fillStyle = "#d9e4ea";
-      ctx.fillText(l.label, l.x, l.y + 56);
+      ctx.fillText(`${l.label} [${l.key}]`, l.x, l.y + 56);
     }
   }
 
@@ -495,6 +595,7 @@ export class AutoclaveStation {
     ctx.fillText("SEALED TRAYS", rx + rw / 2, ry + 26);
 
     for (const t of this.trays) {
+      const isHovered = this.hovered === t.id;
       const bg =
         t.state === "STERILE"
           ? "#1e3d3a"
@@ -512,8 +613,8 @@ export class AutoclaveStation {
       ctx.beginPath();
       ctx.roundRect(t.x, t.y, t.w, t.h, 7);
       ctx.fill();
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = isHovered ? "#e6eef2" : accent;
+      ctx.lineWidth = isHovered ? 2.5 : 2;
       ctx.stroke();
 
       // Side latch clips
@@ -521,11 +622,11 @@ export class AutoclaveStation {
       ctx.fillRect(t.x - 4, t.y + 14, 6, 20);
       ctx.fillRect(t.x + t.w - 2, t.y + 14, 6, 20);
 
-      // Tray ID & status
+      // Tray ID, key badge & status
       ctx.textAlign = "left";
       ctx.font = "700 13px monospace";
       ctx.fillStyle = "#e6eef2";
-      ctx.fillText(t.id, t.x + 14, t.y + 29);
+      ctx.fillText(`${t.id} [${t.key}]`, t.x + 12, t.y + 29);
 
       ctx.textAlign = "right";
       ctx.font = "700 10px system-ui, sans-serif";
@@ -563,6 +664,10 @@ export class AutoclaveStation {
 
     ctx.font = "12px system-ui, sans-serif";
     ctx.fillStyle = "#8fa3b0";
-    ctx.fillText("Click valves, levers & trays to operate", 322, 39);
+    ctx.fillText(
+      "Click or use keys: Q/W/E Valves  •  A/S/D Levers  •  1–4 Trays  •  R Quick-Vent  •  Space Pause",
+      322,
+      39
+    );
   }
 }

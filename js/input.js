@@ -1,9 +1,7 @@
-import { CONFIG } from "./config.js";
-
 /**
  * Keyboard and pointer input manager mapped to logical canvas coordinates.
  */
-export class InputManager {
+class InputManager {
   constructor(canvas) {
     this.canvas = canvas;
     this.keysDown = new Set();

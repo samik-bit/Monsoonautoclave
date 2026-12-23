@@ -1,7 +1,7 @@
 /**
  * Central configuration and constants for Monsoon Autoclave.
  */
-export const CONFIG = {
+const CONFIG = {
   // Logical canvas resolution (16:9). Scaled cleanly to fit the container.
   WIDTH: 1280,
   HEIGHT: 720,

@@ -1,9 +1,3 @@
-import { CONFIG } from "./config.js";
-import { AssetManager } from "./assets.js";
-import { InputManager } from "./input.js";
-import { Engine } from "./engine.js";
-import { Game } from "./game.js";
-
 async function bootstrap() {
   const canvas = document.getElementById("game-canvas");
   const fpsEl = document.getElementById("fps-counter");

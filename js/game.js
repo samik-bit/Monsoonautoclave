@@ -1,10 +1,7 @@
-import { MonsoonEnvironment } from "./environment.js";
-import { AutoclaveStation } from "./station.js";
-
 /**
  * Main game state, update logic, and canvas rendering.
  */
-export class Game {
+class Game {
   constructor(assets, input) {
     this.assets = assets;
     this.input = input;

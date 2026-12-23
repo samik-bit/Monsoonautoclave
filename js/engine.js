@@ -1,9 +1,7 @@
-import { CONFIG } from "./config.js";
-
 /**
  * DPR-aware canvas setup and requestAnimationFrame game loop.
  */
-export class Engine {
+class Engine {
   constructor(canvas, { onUpdate, onRender, onFps } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");

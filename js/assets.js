@@ -2,7 +2,7 @@
  * Asset manifest and loader for images, audio, and JSON data.
  * Add entries to ASSET_MANIFEST as you place files in assets/.
  */
-export const ASSET_MANIFEST = {
+const ASSET_MANIFEST = {
   images: {
     // player: "assets/images/sprites/player.png",
     // background: "assets/images/backgrounds/bg.png",
@@ -16,7 +16,7 @@ export const ASSET_MANIFEST = {
   },
 };
 
-export class AssetManager {
+class AssetManager {
   constructor() {
     this.images = new Map();
     this.audio = new Map();

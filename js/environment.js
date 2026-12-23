@@ -1,5 +1,3 @@
-import { CONFIG } from "./config.js";
-
 /**
  * 2D Hillside Paddy Sluice Environment:
  * - Monsoon sky, drifting mist, distant hills, lightning, parallax rain
@@ -7,7 +5,7 @@ import { CONFIG } from "./config.js";
  * - Water channels, cascades, and interactive sluice gates
  * - Hillside autoclave machines with pressure gauges, pipes, and steam plumes
  */
-export class MonsoonEnvironment {
+class MonsoonEnvironment {
   constructor() {
     this.time = 0;
 
