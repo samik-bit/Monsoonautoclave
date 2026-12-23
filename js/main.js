@@ -111,6 +111,35 @@ async function bootstrap() {
     }
   });
 
+  const victoryOverlay = document.getElementById("victory-overlay");
+  const victoryScoreEl = document.getElementById("victory-score");
+  const victoryPerfEl = document.getElementById("victory-performance");
+
+  window.onStageVictory = function ({ score, performance }) {
+    victoryScoreEl.textContent = score;
+    victoryPerfEl.textContent = performance;
+    victoryOverlay.classList.remove("hidden");
+  };
+
+  document.getElementById("btn-victory-menu").addEventListener("click", () => {
+    victoryOverlay.classList.add("hidden");
+    game.returnToMenu();
+    showPanel("home");
+    menuOverlay.classList.remove("hidden");
+  });
+
+  document.getElementById("btn-victory-continue").addEventListener("click", () => {
+    victoryOverlay.classList.add("hidden");
+    window.unlockLevel2();
+    selectedLevel = 2;
+    selectedLevelName = "Level 2 — Monsoon Squall";
+    selectedLevelLabel.textContent = selectedLevelName;
+    document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("active"));
+    levelCard2.classList.add("active");
+    openBriefing();
+    menuOverlay.classList.remove("hidden");
+  });
+
   loadingOverlay.classList.add("hidden");
   showPanel("home");
   menuOverlay.classList.remove("hidden");

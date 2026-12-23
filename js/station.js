@@ -110,7 +110,7 @@ class AutoclaveStation {
         }
       }
       this.cycleProgress = Math.min(1, this.cycleProgress + dt * cycleSpeed);
-      if ((anyLoaded && allLoadedSterile) || this.cycleProgress >= 1) {
+      if (!this.stageComplete && ((anyLoaded && allLoadedSterile) || this.cycleProgress >= 1)) {
         for (const t of this.trays) {
           if (t.loaded) {
             t.progress = 1;
@@ -120,6 +120,12 @@ class AutoclaveStation {
         this.stageComplete = true;
         if (typeof window.unlockLevel2 === "function") {
           window.unlockLevel2();
+        }
+        if (typeof window.onStageVictory === "function") {
+          const score = Math.max(500, Math.round(1200 - this.time * 4));
+          const performance =
+            score >= 1000 ? "EXCELLENT" : score >= 800 ? "GREAT" : "STEADY";
+          window.onStageVictory({ level: this.level, score, performance });
         }
       }
     } else if ((inlet || cycleOn) && sealed) {
