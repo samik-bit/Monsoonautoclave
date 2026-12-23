@@ -35,9 +35,12 @@ async function bootstrap() {
     levels: document.getElementById("menu-levels"),
     howto: document.getElementById("menu-howto"),
     rules: document.getElementById("menu-rules"),
+    briefing: document.getElementById("menu-briefing"),
   };
   const selectedLevelLabel = document.getElementById("selected-level-label");
+  const briefingLevelLabel = document.getElementById("briefing-level-label");
   let selectedLevel = 1;
+  let selectedLevelName = "Level 1 — Light Drizzle";
 
   function showPanel(name) {
     Object.entries(menuPanels).forEach(([key, el]) => {
@@ -45,13 +48,19 @@ async function bootstrap() {
     });
   }
 
+  function openBriefing() {
+    briefingLevelLabel.textContent = selectedLevelName;
+    showPanel("briefing");
+  }
+
   function launchGame() {
     menuOverlay.classList.add("hidden");
     game.startLevel(selectedLevel);
   }
 
-  document.getElementById("btn-play").addEventListener("click", launchGame);
-  document.getElementById("btn-play-from-levels").addEventListener("click", launchGame);
+  document.getElementById("btn-play").addEventListener("click", openBriefing);
+  document.getElementById("btn-play-from-levels").addEventListener("click", openBriefing);
+  document.getElementById("btn-start-shift").addEventListener("click", launchGame);
   document.getElementById("btn-levels").addEventListener("click", () => showPanel("levels"));
   document.getElementById("btn-howto").addEventListener("click", () => showPanel("howto"));
   document.getElementById("btn-rules").addEventListener("click", () => showPanel("rules"));
@@ -65,7 +74,8 @@ async function bootstrap() {
       document.querySelectorAll(".level-card").forEach((c) => c.classList.remove("active"));
       card.classList.add("active");
       selectedLevel = Number(card.dataset.level) || 1;
-      selectedLevelLabel.textContent = card.dataset.name;
+      selectedLevelName = card.dataset.name;
+      selectedLevelLabel.textContent = selectedLevelName;
     });
   });
 

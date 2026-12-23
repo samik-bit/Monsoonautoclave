@@ -311,8 +311,50 @@ body {
   gap: 12px;
 }
 
+.briefing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  text-align: left;
+  margin-bottom: 20px;
+}
+
+.briefing-item {
+  padding: 11px 13px;
+  background: rgba(11, 18, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 7px;
+}
+
+.briefing-wide {
+  grid-column: 1 / -1;
+}
+
+.briefing-item h3 {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-color);
+  margin-bottom: 4px;
+}
+
+.briefing-item p {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #c6d5dd;
+}
+
+.briefing-item code {
+  background: rgba(62, 193, 176, 0.16);
+  color: var(--accent-color);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
 @media (max-width: 640px) {
-  .level-grid {
+  .level-grid,
+  .briefing-grid {
     grid-template-columns: 1fr;
   }
   .menu-card {
