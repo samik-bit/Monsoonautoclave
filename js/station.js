@@ -37,12 +37,12 @@ class AutoclaveStation {
       { id: "sluice", label: "SLUICE FEED", key: "D", x: 530, y: 598, on: true, anim: 1, color: "#4fa8c9" },
     ];
 
-    // Sealed trays on the right-side staging rack
+    // Sealed trays on the right-side staging rack with individual sterilization progress
     this.trays = [
-      { id: "T-01", key: "1", state: "SEALED", loaded: false, x: 1030, y: 292, w: 170, h: 48 },
-      { id: "T-02", key: "2", state: "LOADED", loaded: true, x: 1030, y: 356, w: 170, h: 48 },
-      { id: "T-03", key: "3", state: "SEALED", loaded: false, x: 1030, y: 420, w: 170, h: 48 },
-      { id: "T-04", key: "4", state: "STERILE", loaded: false, x: 1030, y: 484, w: 170, h: 48 },
+      { id: "T-01", key: "1", state: "SEALED", loaded: false, progress: 0, x: 1030, y: 292, w: 170, h: 48 },
+      { id: "T-02", key: "2", state: "LOADED", loaded: true, progress: 0, x: 1030, y: 356, w: 170, h: 48 },
+      { id: "T-03", key: "3", state: "SEALED", loaded: false, progress: 0, x: 1030, y: 420, w: 170, h: 48 },
+      { id: "T-04", key: "4", state: "STERILE", loaded: false, progress: 1, x: 1030, y: 484, w: 170, h: 48 },
     ];
   }
 
@@ -89,16 +89,33 @@ class AutoclaveStation {
     const targetTemp = 32 + this.pressure * 102; // up to ~134°C
     this.temp += (targetTemp - this.temp) * Math.min(1, dt * 1.4);
 
-    // Determine chamber status
+    // Determine chamber status & update individual tray progress in SAFE zone
+    const inSafeZone = this.pressure >= 0.35 && this.pressure < 0.78;
     if (vent) {
       this.status = "VENTING";
-    } else if (cycleOn && sealed && this.pressure >= 0.72) {
+    } else if (cycleOn && sealed && inSafeZone) {
       this.status = "STERILIZING";
-      const cycleSpeed = this.level === 1 ? 0.12 : 0.08;
+      const cycleSpeed = this.level === 1 ? 0.14 : 0.09;
+      let anyLoaded = false;
+      let allLoadedSterile = true;
+      for (const t of this.trays) {
+        if (t.loaded && t.state !== "STERILE") {
+          anyLoaded = true;
+          t.progress = Math.min(1, t.progress + dt * cycleSpeed);
+          if (t.progress >= 1) {
+            t.state = "STERILE";
+          } else {
+            allLoadedSterile = false;
+          }
+        }
+      }
       this.cycleProgress = Math.min(1, this.cycleProgress + dt * cycleSpeed);
-      if (this.cycleProgress >= 1) {
+      if ((anyLoaded && allLoadedSterile) || this.cycleProgress >= 1) {
         for (const t of this.trays) {
-          if (t.loaded) t.state = "STERILE";
+          if (t.loaded) {
+            t.progress = 1;
+            t.state = "STERILE";
+          }
         }
         this.stageComplete = true;
         if (typeof window.unlockLevel2 === "function") {
@@ -790,12 +807,22 @@ class AutoclaveStation {
       ctx.textAlign = "left";
       ctx.font = "700 13px monospace";
       ctx.fillStyle = "#e6eef2";
-      ctx.fillText(`${t.id} [${t.key}]`, t.x + 12, t.y + 29);
+      ctx.fillText(`${t.id} [${t.key}]`, t.x + 12, t.y + 24);
 
       ctx.textAlign = "right";
       ctx.font = "700 10px system-ui, sans-serif";
       ctx.fillStyle = accent;
-      ctx.fillText(t.state, t.x + t.w - 14, t.y + 28);
+      ctx.fillText(t.state, t.x + t.w - 14, t.y + 23);
+
+      // Individual tray sterilization progress bar
+      const pbx = t.x + 12;
+      const pby = t.y + 34;
+      const pbw = t.w - 24;
+      const pbh = 6;
+      ctx.fillStyle = "#10171c";
+      ctx.fillRect(pbx, pby, pbw, pbh);
+      ctx.fillStyle = t.state === "STERILE" ? "#3ec1b0" : "#4fc3f7";
+      ctx.fillRect(pbx, pby, pbw * (t.progress || 0), pbh);
     }
 
     // Small instruction note
