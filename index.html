@@ -10,6 +10,7 @@
   <div id="game-container">
     <canvas id="gameCanvas" width="960" height="600"></canvas>
     <div id="ui-overlay">
+      <!-- Gameplay HUD -->
       <div id="hud" class="hidden">
         <div class="hud-left">
           <div class="hud-badge" id="level-display">LEVEL 1 / 5</div>
@@ -37,40 +38,70 @@
         </div>
       </div>
 
-      <div id="menu-screen" class="modal">
+      <!-- 1. Opening Screen -->
+      <div id="opening-screen" class="modal">
         <h1>MONSOON AUTOCLAVE</h1>
         <p class="subtitle">Sterilize the bio-facility before the monsoon overwhelms your pressure core.</p>
-        <div class="controls-grid">
-          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Arrows</kbd> Move</div>
-          <div><kbd>Mouse</kbd> + <kbd>Click</kbd> / <kbd>Space</kbd> Steam Jet</div>
-          <div><kbd>E</kbd> / <kbd>Shift</kbd> Autoclave Pulse (AoE)</div>
-          <div><kbd>P</kbd> Pause &nbsp;|&nbsp; <kbd>M</kbd> Mute</div>
-        </div>
-        <div class="level-select">
-          <span>Select Level:</span>
-          <div id="level-buttons"></div>
-        </div>
-        <button id="start-btn" class="primary-btn">START MISSION</button>
+        <button id="open-play-btn" class="primary-btn">START MISSION</button>
+        <button id="open-levels-btn" class="secondary-btn">LEVEL SELECTION</button>
+        <button id="open-rules-btn" class="secondary-btn">RULES &amp; HOW TO PLAY</button>
       </div>
 
+      <!-- 2. Rules, Regulations & How to Play Screen -->
+      <div id="rules-screen" class="modal hidden">
+        <h2>RULES &amp; HOW TO PLAY</h2>
+        <div class="controls-grid">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Arrows</kbd> Move Unit</div>
+          <div><kbd>Mouse</kbd> + <kbd>Click</kbd> / <kbd>Space</kbd> Steam Jet</div>
+          <div><kbd>E</kbd> / <kbd>Shift</kbd> Autoclave Pulse (30 Pressure)</div>
+          <div><kbd>P</kbd> / <kbd>Esc</kbd> Pause &nbsp;|&nbsp; <kbd>M</kbd> Mute</div>
+        </div>
+        <p class="subtitle">
+          <strong>Regulations:</strong> Reach 100% Sterilization in each sector to advance.
+          Avoid flood puddles (slows movement &amp; pressure regen) and telegraphed lightning strikes.
+          Collect yellow <strong>P</strong> cells for Pressure and green <strong>+</strong> cells for Integrity.
+        </p>
+        <button id="rules-back-btn" class="primary-btn">BACK TO MENU</button>
+      </div>
+
+      <!-- 3. Level Selection Screen -->
+      <div id="level-select-screen" class="modal hidden">
+        <h2>LEVEL SELECTION</h2>
+        <p class="subtitle">Choose a sector to begin sterilization (5 playable levels):</p>
+        <div id="level-buttons"></div>
+        <button id="level-back-btn" class="secondary-btn">BACK TO MENU</button>
+      </div>
+
+      <!-- 4. Pause Screen -->
       <div id="pause-screen" class="modal hidden">
         <h2>PAUSED</h2>
         <button id="resume-btn" class="primary-btn">RESUME</button>
         <button id="restart-level-btn" class="secondary-btn">RESTART LEVEL</button>
-        <button id="quit-menu-btn" class="secondary-btn">MAIN MENU</button>
+        <button id="pause-menu-btn" class="secondary-btn">OPENING SCREEN</button>
       </div>
 
-      <div id="level-clear-screen" class="modal hidden">
+      <!-- 5. Level Completed Screen -->
+      <div id="level-completed-screen" class="modal hidden">
         <h2 id="clear-title">SECTOR STERILIZED</h2>
         <p id="clear-stats"></p>
         <button id="next-level-btn" class="primary-btn">NEXT LEVEL</button>
+        <button id="clear-menu-btn" class="secondary-btn">OPENING SCREEN</button>
       </div>
 
+      <!-- 6. Game Over Screen -->
       <div id="game-over-screen" class="modal hidden">
-        <h2 id="gameover-title">CORE CONTAMINATED</h2>
+        <h2>CORE CONTAMINATED</h2>
         <p id="gameover-stats"></p>
         <button id="retry-btn" class="primary-btn">RETRY LEVEL</button>
-        <button id="gameover-menu-btn" class="secondary-btn">MAIN MENU</button>
+        <button id="gameover-menu-btn" class="secondary-btn">OPENING SCREEN</button>
+      </div>
+
+      <!-- 7. Final Victory Screen -->
+      <div id="final-victory-screen" class="modal hidden">
+        <h1>FACILITY STERILIZED!</h1>
+        <p id="victory-stats" class="subtitle"></p>
+        <button id="victory-replay-btn" class="primary-btn">PLAY AGAIN</button>
+        <button id="victory-menu-btn" class="secondary-btn">OPENING SCREEN</button>
       </div>
     </div>
   </div>

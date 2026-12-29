@@ -4,7 +4,31 @@
   const W = canvas.width;
   const H = canvas.height;
 
-  // UI Elements
+  // =========================================================================
+  // 1. CENTRALIZED GAME STATES (Only one active at a time)
+  // =========================================================================
+  const GAME_STATES = Object.freeze({
+    OPENING: 'OPENING',
+    RULES: 'RULES',
+    LEVEL_SELECT: 'LEVEL_SELECT',
+    GAMEPLAY: 'GAMEPLAY',
+    PAUSED: 'PAUSED',
+    LEVEL_COMPLETED: 'LEVEL_COMPLETED',
+    GAME_OVER: 'GAME_OVER',
+    FINAL_VICTORY: 'FINAL_VICTORY'
+  });
+
+  const SCREENS = {
+    [GAME_STATES.OPENING]: document.getElementById('opening-screen'),
+    [GAME_STATES.RULES]: document.getElementById('rules-screen'),
+    [GAME_STATES.LEVEL_SELECT]: document.getElementById('level-select-screen'),
+    [GAME_STATES.PAUSED]: document.getElementById('pause-screen'),
+    [GAME_STATES.LEVEL_COMPLETED]: document.getElementById('level-completed-screen'),
+    [GAME_STATES.GAME_OVER]: document.getElementById('game-over-screen'),
+    [GAME_STATES.FINAL_VICTORY]: document.getElementById('final-victory-screen')
+  };
+
+  // HUD & Text Elements
   const hud = document.getElementById('hud');
   const levelDisplay = document.getElementById('level-display');
   const levelNameEl = document.getElementById('level-name');
@@ -15,84 +39,51 @@
   const scoreDisplay = document.getElementById('score-display');
   const muteBtn = document.getElementById('mute-btn');
   const pauseBtn = document.getElementById('pause-btn');
-
-  const menuScreen = document.getElementById('menu-screen');
-  const pauseScreen = document.getElementById('pause-screen');
-  const levelClearScreen = document.getElementById('level-clear-screen');
-  const gameOverScreen = document.getElementById('game-over-screen');
   const levelButtonsContainer = document.getElementById('level-buttons');
   const clearTitle = document.getElementById('clear-title');
   const clearStats = document.getElementById('clear-stats');
-  const nextLevelBtn = document.getElementById('next-level-btn');
-  const gameoverTitle = document.getElementById('gameover-title');
   const gameoverStats = document.getElementById('gameover-stats');
+  const victoryStats = document.getElementById('victory-stats');
 
-  // 5 Playable Levels
+  // =========================================================================
+  // 2. 5 PLAYABLE LEVELS CONFIGURATION
+  // =========================================================================
   const LEVELS = [
-    {
-      id: 1,
-      name: 'First Drizzle',
-      targetSterile: 100,
-      rainCount: 70,
-      windX: 0,
-      puddles: 2,
-      lightningRate: 0,
-      spawnInterval: 1.7,
-      maxEnemies: 7,
-      enemyTypes: ['spore']
-    },
-    {
-      id: 2,
-      name: 'Rising Damp',
-      targetSterile: 140,
-      rainCount: 130,
-      windX: -25,
-      puddles: 5,
-      lightningRate: 0,
-      spawnInterval: 1.4,
-      maxEnemies: 10,
-      enemyTypes: ['spore', 'mold']
-    },
-    {
-      id: 3,
-      name: 'Gale Force',
-      targetSterile: 180,
-      rainCount: 190,
-      windX: -95,
-      puddles: 5,
-      lightningRate: 0,
-      spawnInterval: 1.2,
-      maxEnemies: 12,
-      enemyTypes: ['spore', 'mold', 'slime']
-    },
-    {
-      id: 4,
-      name: 'Thunderhead',
-      targetSterile: 220,
-      rainCount: 240,
-      windX: 75,
-      puddles: 6,
-      lightningRate: 4.5,
-      spawnInterval: 1.05,
-      maxEnemies: 14,
-      enemyTypes: ['mold', 'slime', 'acid']
-    },
-    {
-      id: 5,
-      name: 'Eye of the Monsoon',
-      targetSterile: 260,
-      rainCount: 300,
-      windX: -115,
-      puddles: 7,
-      lightningRate: 3.2,
-      spawnInterval: 1.1,
-      maxEnemies: 15,
-      enemyTypes: ['spore', 'mold', 'slime', 'acid'],
-      hasBoss: true
-    }
+    { id: 1, name: 'First Drizzle', targetSterile: 100, rainCount: 70, windX: 0, puddles: 2, lightningRate: 0, spawnInterval: 1.7, maxEnemies: 7, enemyTypes: ['spore'] },
+    { id: 2, name: 'Rising Damp', targetSterile: 140, rainCount: 130, windX: -25, puddles: 5, lightningRate: 0, spawnInterval: 1.4, maxEnemies: 10, enemyTypes: ['spore', 'mold'] },
+    { id: 3, name: 'Gale Force', targetSterile: 180, rainCount: 190, windX: -95, puddles: 5, lightningRate: 0, spawnInterval: 1.2, maxEnemies: 12, enemyTypes: ['spore', 'mold', 'slime'] },
+    { id: 4, name: 'Thunderhead', targetSterile: 220, rainCount: 240, windX: 75, puddles: 6, lightningRate: 4.5, spawnInterval: 1.05, maxEnemies: 14, enemyTypes: ['mold', 'slime', 'acid'] },
+    { id: 5, name: 'Eye of the Monsoon', targetSterile: 260, rainCount: 300, windX: -115, puddles: 7, lightningRate: 3.2, spawnInterval: 1.1, maxEnemies: 15, enemyTypes: ['spore', 'mold', 'slime', 'acid'], hasBoss: true }
   ];
 
-  // Audio Synth (Procedural Web Audio, no external files)
+  // =========================================================================
+  // 3. CENTRALIZED STATE & ENTITY CONTAINERS
+  // =========================================================================
+  let currentState = GAME_STATES.OPENING;
+  let currentLevelIdx = 0;
+  let score = 0;
+  let sterileProgress = 0;
+  let spawnTimer = 0;
+  let lightningTimer = 0;
+  let cellTimer = 0;
+  let screenFlash = 0;
+  let bossSpawned = false;
+  let lastTime = 0;
+
+  const keys = {};
+  const mouse = { x: W / 2, y: H / 2, down: false };
+
+  let player = {};
+  let projectiles = [];
+  let enemies = [];
+  let particles = [];
+  let puddles = [];
+  let lightnings = [];
+  let pickups = [];
+  let rain = [];
+  let floatingTexts = [];
+
+  // Procedural Web Audio
   let audioCtx = null;
   let muted = false;
 
@@ -113,9 +104,7 @@
       const gain = audioCtx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      if (slideTo) {
-        osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
-      }
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
       gain.gain.setValueAtTime(vol, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
       osc.connect(gain);
@@ -125,67 +114,45 @@
     } catch (_) {}
   }
 
-  // Game State
-  let state = 'MENU'; // MENU, PLAYING, PAUSED, LEVEL_CLEAR, GAME_OVER
-  let selectedStartLevel = 0;
-  let currentLevelIdx = 0;
-  let score = 0;
-  let sterileProgress = 0;
-  let spawnTimer = 0;
-  let lightningTimer = 0;
-  let cellTimer = 0;
-  let screenFlash = 0;
-  let lastTime = 0;
+  // =========================================================================
+  // 4. STATE TRANSITION MANAGER (Enforces single active state)
+  // =========================================================================
+  function setState(newState) {
+    if (!Object.values(GAME_STATES).includes(newState)) return;
+    currentState = newState;
 
-  const keys = {};
-  const mouse = { x: W / 2, y: H / 2, down: false };
+    // Hide all modal screens, then show only the active state's screen (if any)
+    Object.values(SCREENS).forEach(el => el.classList.add('hidden'));
+    if (SCREENS[newState]) {
+      SCREENS[newState].classList.remove('hidden');
+    }
 
-  let player = {};
-  let projectiles = [];
-  let enemies = [];
-  let particles = [];
-  let puddles = [];
-  let lightnings = [];
-  let pickups = [];
-  let rain = [];
-  let floatingTexts = [];
-  let bossSpawned = false;
+    // HUD is visible during gameplay and pause
+    const showHud = newState === GAME_STATES.GAMEPLAY || newState === GAME_STATES.PAUSED;
+    hud.classList.toggle('hidden', !showHud);
 
-  // Build Level Select Buttons
-  LEVELS.forEach((lvl, idx) => {
-    const btn = document.createElement('button');
-    btn.className = 'lvl-btn' + (idx === 0 ? ' active' : '');
-    btn.textContent = `${lvl.id}`;
-    btn.title = lvl.name;
-    btn.addEventListener('click', () => {
-      selectedStartLevel = idx;
-      document.querySelectorAll('.lvl-btn').forEach((b, i) => {
-        b.classList.toggle('active', i === idx);
-      });
-    });
-    levelButtonsContainer.appendChild(btn);
-  });
+    // Clear held inputs on state change
+    if (newState !== GAME_STATES.GAMEPLAY) {
+      mouse.down = false;
+      Object.keys(keys).forEach(k => { keys[k] = false; });
+    }
+  }
 
+  // =========================================================================
+  // 5. REUSABLE LEVEL LOADING & RESETTING FUNCTIONS
+  // =========================================================================
   function resetPlayer() {
     player = {
-      x: W / 2,
-      y: H / 2,
-      r: 18,
-      speed: 230,
-      hp: 100,
-      maxHp: 100,
-      pressure: 100,
-      maxPressure: 100,
-      fireCooldown: 0,
-      pulseCooldown: 0,
-      invuln: 0,
-      angle: 0
+      x: W / 2, y: H / 2, r: 18, speed: 230,
+      hp: 100, maxHp: 100, pressure: 100, maxPressure: 100,
+      fireCooldown: 0, pulseCooldown: 0, invuln: 0, angle: 0
     };
   }
 
-  function initLevel(idx) {
-    currentLevelIdx = idx;
-    const lvl = LEVELS[idx];
+  function loadLevel(levelIdx) {
+    currentLevelIdx = Math.max(0, Math.min(LEVELS.length - 1, levelIdx));
+    const lvl = LEVELS[currentLevelIdx];
+
     resetPlayer();
     projectiles = [];
     enemies = [];
@@ -201,48 +168,33 @@
     screenFlash = 0;
     bossSpawned = false;
 
-    // Create puddles away from center
     for (let i = 0; i < lvl.puddles; i++) {
       let px, py;
       do {
         px = 90 + Math.random() * (W - 180);
         py = 100 + Math.random() * (H - 180);
       } while (Math.hypot(px - W / 2, py - H / 2) < 110);
-      puddles.push({
-        x: px,
-        y: py,
-        rx: 38 + Math.random() * 26,
-        ry: 24 + Math.random() * 16
-      });
+      puddles.push({ x: px, y: py, rx: 38 + Math.random() * 26, ry: 24 + Math.random() * 16 });
     }
 
-    // Create rain
     rain = [];
     for (let i = 0; i < lvl.rainCount; i++) {
-      rain.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        len: 10 + Math.random() * 12,
-        speed: 420 + Math.random() * 220
-      });
+      rain.push({ x: Math.random() * W, y: Math.random() * H, len: 10 + Math.random() * 12, speed: 420 + Math.random() * 220 });
     }
 
     updateHUD();
   }
 
-  function startGame(idx) {
-    initAudio();
-    score = 0;
-    initLevel(idx);
-    state = 'PLAYING';
-    showOnlyScreen(null);
-    hud.classList.remove('hidden');
+  function resetLevel() {
+    loadLevel(currentLevelIdx);
+    setState(GAME_STATES.GAMEPLAY);
   }
 
-  function showOnlyScreen(screen) {
-    [menuScreen, pauseScreen, levelClearScreen, gameOverScreen].forEach(s => {
-      s.classList.toggle('hidden', s !== screen);
-    });
+  function startNewMission(levelIdx = 0) {
+    initAudio();
+    score = 0;
+    loadLevel(levelIdx);
+    setState(GAME_STATES.GAMEPLAY);
   }
 
   function updateHUD() {
@@ -257,6 +209,9 @@
     scoreDisplay.textContent = score;
   }
 
+  // =========================================================================
+  // 6. GAMEPLAY LOGIC (Separated from Rendering)
+  // =========================================================================
   function spawnEnemy(forcedType = null) {
     const lvl = LEVELS[currentLevelIdx];
     const type = forcedType || lvl.enemyTypes[Math.floor(Math.random() * lvl.enemyTypes.length)];
@@ -275,34 +230,14 @@
       boss:  { r: 42, hp: 360, speed: 52, color: '#ff006e', value: 80, dmg: 28 }
     };
     const c = configs[type];
-    enemies.push({
-      type,
-      x,
-      y,
-      r: c.r,
-      hp: c.hp,
-      maxHp: c.hp,
-      speed: c.speed,
-      color: c.color,
-      value: c.value,
-      dmg: c.dmg,
-      wobble: Math.random() * Math.PI * 2
-    });
+    enemies.push({ type, x, y, r: c.r, hp: c.hp, maxHp: c.hp, speed: c.speed, color: c.color, value: c.value, dmg: c.dmg, wobble: Math.random() * Math.PI * 2 });
   }
 
   function addParticles(x, y, color, count = 8, speed = 110) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const s = (0.3 + Math.random() * 0.7) * speed;
-      particles.push({
-        x, y,
-        vx: Math.cos(a) * s,
-        vy: Math.sin(a) * s,
-        life: 0.35 + Math.random() * 0.35,
-        maxLife: 0.7,
-        r: 2 + Math.random() * 4,
-        color
-      });
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35 + Math.random() * 0.35, maxLife: 0.7, r: 2 + Math.random() * 4, color });
     }
   }
 
@@ -314,17 +249,13 @@
     if (player.fireCooldown > 0 || player.pressure < 3) return;
     player.fireCooldown = 0.09;
     player.pressure = Math.max(0, player.pressure - 2.6);
-    const spread = (Math.random() - 0.5) * 0.14;
-    const angle = player.angle + spread;
-    const speed = 460;
+    const angle = player.angle + (Math.random() - 0.5) * 0.14;
     projectiles.push({
       x: player.x + Math.cos(player.angle) * 20,
       y: player.y + Math.sin(player.angle) * 20,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
-      r: 7,
-      life: 0.75,
-      dmg: 14
+      vx: Math.cos(angle) * 460,
+      vy: Math.sin(angle) * 460,
+      r: 7, life: 0.75, dmg: 14
     });
     playTone(520 + Math.random() * 140, 'triangle', 0.06, 0.04, 240);
   }
@@ -333,13 +264,12 @@
     if (player.pulseCooldown > 0 || player.pressure < 30) return;
     player.pressure -= 30;
     player.pulseCooldown = 2.2;
-    const pulseRadius = 155;
     addParticles(player.x, player.y, '#00f5d4', 28, 240);
     playTone(220, 'sawtooth', 0.25, 0.1, 80);
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
-      if (Math.hypot(e.x - player.x, e.y - player.y) <= pulseRadius + e.r) {
+      if (Math.hypot(e.x - player.x, e.y - player.y) <= 155 + e.r) {
         e.hp -= 55;
         addParticles(e.x, e.y, e.color, 10, 140);
         if (e.hp <= 0) handleEnemyKilled(i);
@@ -355,42 +285,21 @@
     addFloatingText(e.x, e.y - 10, `+${e.value * 10}`, '#ffd166');
     playTone(320, 'sine', 0.12, 0.07, 640);
 
-    // Mold splits into 2 small spores
     if (e.type === 'mold') {
       for (let k = 0; k < 2; k++) {
-        enemies.push({
-          type: 'spore',
-          x: e.x + (k === 0 ? -12 : 12),
-          y: e.y,
-          r: 11,
-          hp: 15,
-          maxHp: 15,
-          speed: 95,
-          color: '#80ed99',
-          value: 6,
-          dmg: 8,
-          wobble: Math.random() * 6
-        });
+        enemies.push({ type: 'spore', x: e.x + (k === 0 ? -12 : 12), y: e.y, r: 11, hp: 15, maxHp: 15, speed: 95, color: '#80ed99', value: 6, dmg: 8, wobble: Math.random() * 6 });
       }
     }
-
     if (Math.random() < 0.28) {
-      pickups.push({
-        x: e.x,
-        y: e.y,
-        type: Math.random() < 0.7 ? 'pressure' : 'repair',
-        r: 10,
-        life: 10
-      });
+      pickups.push({ x: e.x, y: e.y, type: Math.random() < 0.7 ? 'pressure' : 'repair', r: 10, life: 10 });
     }
     enemies.splice(index, 1);
   }
 
   function update(dt) {
-    if (state !== 'PLAYING') return;
+    if (currentState !== GAME_STATES.GAMEPLAY) return;
     const lvl = LEVELS[currentLevelIdx];
 
-    // Player movement
     let mx = 0, my = 0;
     if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
     if (keys['KeyS'] || keys['ArrowDown']) my += 1;
@@ -401,73 +310,47 @@
       mx /= len; my /= len;
     }
 
-    // Check puddle slowdown
-    let inPuddle = false;
-    for (const p of puddles) {
+    const inPuddle = puddles.some(p => {
       const dx = (player.x - p.x) / p.rx;
       const dy = (player.y - p.y) / p.ry;
-      if (dx * dx + dy * dy <= 1) {
-        inPuddle = true;
-        break;
-      }
-    }
+      return dx * dx + dy * dy <= 1;
+    });
 
     const moveSpeed = inPuddle ? player.speed * 0.55 : player.speed;
-    player.x += (mx * moveSpeed + lvl.windX * 0.35) * dt;
-    player.y += my * moveSpeed * dt;
-    player.x = Math.max(player.r, Math.min(W - player.r, player.x));
-    player.y = Math.max(player.r, Math.min(H - player.r, player.y));
+    player.x = Math.max(player.r, Math.min(W - player.r, player.x + (mx * moveSpeed + lvl.windX * 0.35) * dt));
+    player.y = Math.max(player.r, Math.min(H - player.r, player.y + my * moveSpeed * dt));
     player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
 
-    // Pressure regen (slower in puddles)
     player.pressure = Math.min(player.maxPressure, player.pressure + (inPuddle ? 7 : 13) * dt);
     if (player.fireCooldown > 0) player.fireCooldown -= dt;
     if (player.pulseCooldown > 0) player.pulseCooldown -= dt;
     if (player.invuln > 0) player.invuln -= dt;
 
-    if (mouse.down || keys['Space']) {
-      fireSteamJet();
-    }
+    if (mouse.down || keys['Space']) fireSteamJet();
 
-    // Spawn enemies
     spawnTimer -= dt;
     if (spawnTimer <= 0 && enemies.length < lvl.maxEnemies) {
       spawnEnemy();
       spawnTimer = lvl.spawnInterval;
     }
 
-    // Level 5 Boss at 60% sterilization
     if (lvl.hasBoss && !bossSpawned && sterileProgress >= lvl.targetSterile * 0.55) {
       bossSpawned = true;
       spawnEnemy('boss');
       addFloatingText(W / 2, 90, 'MEGA-PATHOGEN DETECTED!', '#ff006e');
     }
 
-    // Periodic pressure cell pickup
     cellTimer -= dt;
     if (cellTimer <= 0) {
       cellTimer = 7.5;
-      pickups.push({
-        x: 70 + Math.random() * (W - 140),
-        y: 80 + Math.random() * (H - 140),
-        type: 'pressure',
-        r: 10,
-        life: 12
-      });
+      pickups.push({ x: 70 + Math.random() * (W - 140), y: 80 + Math.random() * (H - 140), type: 'pressure', r: 10, life: 12 });
     }
 
-    // Lightning (Levels 4-5)
     if (lvl.lightningRate > 0) {
       lightningTimer -= dt;
       if (lightningTimer <= 0) {
         lightningTimer = lvl.lightningRate * (0.7 + Math.random() * 0.6);
-        lightnings.push({
-          x: 60 + Math.random() * (W - 120),
-          y: 80 + Math.random() * (H - 140),
-          r: 58,
-          timer: 1.1,
-          struck: false
-        });
+        lightnings.push({ x: 60 + Math.random() * (W - 120), y: 80 + Math.random() * (H - 140), r: 58, timer: 1.1, struck: false });
       }
     }
 
@@ -488,7 +371,6 @@
       if (l.timer <= -0.25) lightnings.splice(i, 1);
     }
 
-    // Update projectiles
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       p.x += (p.vx + lvl.windX * 0.8) * dt;
@@ -510,33 +392,25 @@
       }
     }
 
-    // Update enemies
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       e.wobble += dt * 4;
       const angle = Math.atan2(player.y - e.y, player.x - e.x);
       e.x += (Math.cos(angle) * e.speed + Math.sin(e.wobble) * 14) * dt;
       e.y += (Math.sin(angle) * e.speed + Math.cos(e.wobble) * 14) * dt;
-
-      if (Math.hypot(e.x - player.x, e.y - player.y) <= e.r + player.r) {
-        if (player.invuln <= 0) {
-          player.hp -= e.dmg;
-          player.invuln = 0.65;
-          addParticles(player.x, player.y, '#ff4d6d', 10, 130);
-          addFloatingText(player.x, player.y - 18, `-${e.dmg}`, '#ff4d6d');
-          playTone(130, 'square', 0.16, 0.09, 65);
-        }
+      if (Math.hypot(e.x - player.x, e.y - player.y) <= e.r + player.r && player.invuln <= 0) {
+        player.hp -= e.dmg;
+        player.invuln = 0.65;
+        addParticles(player.x, player.y, '#ff4d6d', 10, 130);
+        addFloatingText(player.x, player.y - 18, `-${e.dmg}`, '#ff4d6d');
+        playTone(130, 'square', 0.16, 0.09, 65);
       }
     }
 
-    // Update pickups
     for (let i = pickups.length - 1; i >= 0; i--) {
       const pk = pickups[i];
       pk.life -= dt;
-      if (pk.life <= 0) {
-        pickups.splice(i, 1);
-        continue;
-      }
+      if (pk.life <= 0) { pickups.splice(i, 1); continue; }
       if (Math.hypot(pk.x - player.x, pk.y - player.y) <= pk.r + player.r) {
         if (pk.type === 'pressure') {
           player.pressure = Math.min(player.maxPressure, player.pressure + 35);
@@ -550,7 +424,6 @@
       }
     }
 
-    // Rain & Particles
     for (const r of rain) {
       r.x += lvl.windX * 1.4 * dt;
       r.y += r.speed * dt;
@@ -575,77 +448,58 @@
     }
 
     if (screenFlash > 0) screenFlash -= dt;
-
     updateHUD();
 
-    // Check Win / Loss
+    // State transitions
     if (player.hp <= 0) {
-      state = 'GAME_OVER';
-      gameoverTitle.textContent = 'CORE CONTAMINATED';
       gameoverStats.textContent = `Level ${lvl.id} (${lvl.name}) — Final Score: ${score}`;
-      showOnlyScreen(gameOverScreen);
+      setState(GAME_STATES.GAME_OVER);
     } else if (sterileProgress >= lvl.targetSterile) {
-      state = 'LEVEL_CLEAR';
       if (currentLevelIdx === LEVELS.length - 1) {
-        clearTitle.textContent = 'FACILITY 100% STERILIZED!';
-        clearStats.textContent = `You conquered all 5 levels of the Monsoon! Final Score: ${score}`;
-        nextLevelBtn.textContent = 'PLAY AGAIN';
+        victoryStats.textContent = `All 5 sectors sterilized! Final Score: ${score}`;
+        setState(GAME_STATES.FINAL_VICTORY);
       } else {
         clearTitle.textContent = `LEVEL ${lvl.id} STERILIZED`;
         clearStats.textContent = `${lvl.name} cleared! Current Score: ${score}`;
-        nextLevelBtn.textContent = 'NEXT LEVEL';
+        setState(GAME_STATES.LEVEL_COMPLETED);
       }
-      showOnlyScreen(levelClearScreen);
     }
   }
 
-  function draw() {
-    // Background bio-lab floor
+  // =========================================================================
+  // 7. RENDERING LOGIC (Purely draws current state; no gameplay mutation)
+  // =========================================================================
+  function render() {
     ctx.fillStyle = '#0b1622';
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle floor grid
     ctx.strokeStyle = 'rgba(30, 65, 95, 0.25)';
     ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 48) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-    }
-    for (let y = 0; y < H; y += 48) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    }
+    for (let x = 0; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
 
-    // Puddles
+    if (currentState !== GAME_STATES.GAMEPLAY && currentState !== GAME_STATES.PAUSED) return;
+
     for (const p of puddles) {
       ctx.fillStyle = 'rgba(0, 119, 182, 0.28)';
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(72, 202, 228, 0.35)';
-      ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(72, 202, 228, 0.35)'; ctx.stroke();
     }
 
-    // Lightning telegraphs
     for (const l of lightnings) {
       if (!l.struck) {
         ctx.strokeStyle = `rgba(255, 209, 102, ${0.4 + 0.5 * Math.sin(l.timer * 18)})`;
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2); ctx.stroke();
       } else {
         ctx.fillStyle = 'rgba(202, 240, 248, 0.7)';
-        ctx.beginPath();
-        ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2); ctx.fill();
       }
     }
 
-    // Pickups
     for (const pk of pickups) {
       ctx.fillStyle = pk.type === 'pressure' ? '#fcbf49' : '#06d6a0';
-      ctx.beginPath();
-      ctx.arc(pk.x, pk.y, pk.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(pk.x, pk.y, pk.r, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#07131e';
       ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
@@ -653,25 +507,15 @@
       ctx.fillText(pk.type === 'pressure' ? 'P' : '+', pk.x, pk.y);
     }
 
-    // Projectiles (Steam)
     for (const p of projectiles) {
       ctx.fillStyle = 'rgba(202, 240, 248, 0.85)';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Enemies
     for (const e of enemies) {
       ctx.fillStyle = e.color;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#07131e';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Health bar for damaged or boss enemies
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#07131e'; ctx.lineWidth = 2; ctx.stroke();
       if (e.hp < e.maxHp || e.type === 'boss') {
         const bw = e.r * 2;
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -681,40 +525,25 @@
       }
     }
 
-    // Player (Autoclave Unit)
-    if (state !== 'MENU') {
-      ctx.save();
-      ctx.translate(player.x, player.y);
-      ctx.rotate(player.angle);
-      if (player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0) {
-        ctx.globalAlpha = 0.45;
-      }
-      // Body
-      ctx.fillStyle = '#00b4d8';
-      ctx.beginPath();
-      ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#caf0f8';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      // Steam Nozzle
-      ctx.fillStyle = '#ffd166';
-      ctx.fillRect(10, -5, 14, 10);
-      ctx.restore();
-    }
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+    if (player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0) ctx.globalAlpha = 0.45;
+    ctx.fillStyle = '#00b4d8';
+    ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#caf0f8'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(10, -5, 14, 10);
+    ctx.restore();
 
-    // Particles
     for (const pt of particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
 
-    // Rain overlay
-    const wind = LEVELS[currentLevelIdx] ? LEVELS[currentLevelIdx].windX : 0;
+    const wind = LEVELS[currentLevelIdx].windX;
     ctx.strokeStyle = 'rgba(144, 224, 239, 0.32)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -724,7 +553,6 @@
     }
     ctx.stroke();
 
-    // Floating Texts
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
     for (const ft of floatingTexts) {
@@ -734,10 +562,38 @@
     }
     ctx.globalAlpha = 1;
 
-    // Lightning screen flash
     if (screenFlash > 0) {
       ctx.fillStyle = `rgba(202, 240, 248, ${screenFlash * 0.9})`;
       ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // =========================================================================
+  // 8. REUSABLE INPUT HANDLER & GAME LOOP
+  // =========================================================================
+  function handleInput(type, e) {
+    if (type === 'keydown') {
+      keys[e.code] = true;
+      if ((e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && currentState === GAME_STATES.GAMEPLAY) {
+        triggerAutoclavePulse();
+      } else if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (currentState === GAME_STATES.GAMEPLAY) setState(GAME_STATES.PAUSED);
+        else if (currentState === GAME_STATES.PAUSED) setState(GAME_STATES.GAMEPLAY);
+      } else if (e.code === 'KeyM') {
+        muted = !muted;
+        muteBtn.textContent = muted ? '🔇' : '🔊';
+      }
+    } else if (type === 'keyup') {
+      keys[e.code] = false;
+    } else if (type === 'mousemove') {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * W;
+      mouse.y = ((e.clientY - rect.top) / rect.height) * H;
+    } else if (type === 'mousedown') {
+      initAudio();
+      if (currentState === GAME_STATES.GAMEPLAY) mouse.down = true;
+    } else if (type === 'mouseup') {
+      mouse.down = false;
     }
   }
 
@@ -747,93 +603,58 @@
     lastTime = timestamp;
 
     update(dt);
-    draw();
+    render();
     requestAnimationFrame(gameLoop);
   }
 
-  // Input Listeners
-  window.addEventListener('keydown', e => {
-    keys[e.code] = true;
-    if (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-      if (state === 'PLAYING') triggerAutoclavePulse();
-    }
-    if (e.code === 'KeyP' || e.code === 'Escape') {
-      if (state === 'PLAYING') {
-        state = 'PAUSED';
-        showOnlyScreen(pauseScreen);
-      } else if (state === 'PAUSED') {
-        state = 'PLAYING';
-        showOnlyScreen(null);
-      }
-    }
-    if (e.code === 'KeyM') {
-      muted = !muted;
-      muteBtn.textContent = muted ? '🔇' : '🔊';
-    }
+  // Bind DOM & Input Events
+  window.addEventListener('keydown', e => handleInput('keydown', e));
+  window.addEventListener('keyup', e => handleInput('keyup', e));
+  canvas.addEventListener('mousemove', e => handleInput('mousemove', e));
+  canvas.addEventListener('mousedown', e => handleInput('mousedown', e));
+  window.addEventListener('mouseup', e => handleInput('mouseup', e));
+
+  // Build Level Selection Buttons
+  LEVELS.forEach((lvl, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'lvl-btn';
+    btn.textContent = `${lvl.id}. ${lvl.name}`;
+    btn.addEventListener('click', () => startNewMission(idx));
+    levelButtonsContainer.appendChild(btn);
   });
 
-  window.addEventListener('keyup', e => {
-    keys[e.code] = false;
-  });
+  // UI Navigation Bindings
+  document.getElementById('open-play-btn').addEventListener('click', () => startNewMission(0));
+  document.getElementById('open-levels-btn').addEventListener('click', () => setState(GAME_STATES.LEVEL_SELECT));
+  document.getElementById('open-rules-btn').addEventListener('click', () => setState(GAME_STATES.RULES));
+  document.getElementById('rules-back-btn').addEventListener('click', () => setState(GAME_STATES.OPENING));
+  document.getElementById('level-back-btn').addEventListener('click', () => setState(GAME_STATES.OPENING));
 
-  canvas.addEventListener('mousemove', e => {
-    const rect = canvas.getBoundingClientRect();
-    mouse.x = ((e.clientX - rect.left) / rect.width) * W;
-    mouse.y = ((e.clientY - rect.top) / rect.height) * H;
-  });
+  document.getElementById('resume-btn').addEventListener('click', () => setState(GAME_STATES.GAMEPLAY));
+  document.getElementById('restart-level-btn').addEventListener('click', resetLevel);
+  document.getElementById('pause-menu-btn').addEventListener('click', () => setState(GAME_STATES.OPENING));
 
-  canvas.addEventListener('mousedown', () => {
-    initAudio();
-    mouse.down = true;
+  document.getElementById('next-level-btn').addEventListener('click', () => {
+    loadLevel(currentLevelIdx + 1);
+    setState(GAME_STATES.GAMEPLAY);
   });
-  window.addEventListener('mouseup', () => { mouse.down = false; });
+  document.getElementById('clear-menu-btn').addEventListener('click', () => setState(GAME_STATES.OPENING));
 
-  // Button Listeners
-  document.getElementById('start-btn').addEventListener('click', () => startGame(selectedStartLevel));
-  document.getElementById('resume-btn').addEventListener('click', () => {
-    state = 'PLAYING';
-    showOnlyScreen(null);
-  });
-  document.getElementById('restart-level-btn').addEventListener('click', () => {
-    initLevel(currentLevelIdx);
-    state = 'PLAYING';
-    showOnlyScreen(null);
-  });
-  document.getElementById('quit-menu-btn').addEventListener('click', () => {
-    state = 'MENU';
-    hud.classList.add('hidden');
-    showOnlyScreen(menuScreen);
-  });
-  nextLevelBtn.addEventListener('click', () => {
-    if (currentLevelIdx < LEVELS.length - 1) {
-      initLevel(currentLevelIdx + 1);
-      state = 'PLAYING';
-      showOnlyScreen(null);
-    } else {
-      startGame(0);
-    }
-  });
-  document.getElementById('retry-btn').addEventListener('click', () => {
-    initLevel(currentLevelIdx);
-    state = 'PLAYING';
-    showOnlyScreen(null);
-  });
-  document.getElementById('gameover-menu-btn').addEventListener('click', () => {
-    state = 'MENU';
-    hud.classList.add('hidden');
-    showOnlyScreen(menuScreen);
-  });
+  document.getElementById('retry-btn').addEventListener('click', resetLevel);
+  document.getElementById('gameover-menu-btn').addEventListener('click', () => setState(GAME_STATES.OPENING));
+
+  document.getElementById('victory-replay-btn').addEventListener('click', () => startNewMission(0));
+  document.getElementById('victory-menu-btn').addEventListener('click', () => setState(GAME_STATES.OPENING));
+
   muteBtn.addEventListener('click', () => {
     muted = !muted;
     muteBtn.textContent = muted ? '🔇' : '🔊';
   });
   pauseBtn.addEventListener('click', () => {
-    if (state === 'PLAYING') {
-      state = 'PAUSED';
-      showOnlyScreen(pauseScreen);
-    }
+    if (currentState === GAME_STATES.GAMEPLAY) setState(GAME_STATES.PAUSED);
   });
 
-  // Start loop
+  // Initialize on Opening Screen & start loop
+  setState(GAME_STATES.OPENING);
   requestAnimationFrame(gameLoop);
 })();
