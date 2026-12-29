@@ -469,7 +469,97 @@
   // =========================================================================
   // 7. RENDERING LOGIC (Purely draws current state; no gameplay mutation)
   // =========================================================================
+  function renderOpeningBackground(t) {
+    // Stormy monsoon sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#07131f');
+    sky.addColorStop(0.55, '#0f293d');
+    sky.addColorStop(1, '#133b42');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Distant hillside silhouettes & paddy terraces
+    const terraceColors = ['#0c2b2e', '#103a38', '#154a42', '#1b5b49'];
+    for (let i = 0; i < 4; i++) {
+      const baseY = 255 + i * 55;
+      ctx.fillStyle = terraceColors[i];
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 40) {
+        const wave = Math.sin(x * 0.008 + i * 1.4) * 18 + Math.cos(x * 0.015 - i) * 8;
+        ctx.lineTo(x, baseY + wave);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Shimmering water reflection on paddy terrace rim
+      ctx.strokeStyle = `rgba(144, 224, 239, ${0.14 + 0.06 * Math.sin(t * 2 + i)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 40) {
+        const wave = Math.sin(x * 0.008 + i * 1.4) * 18 + Math.cos(x * 0.015 - i) * 8;
+        if (x === 0) ctx.moveTo(x, baseY + wave + 4);
+        else ctx.lineTo(x, baseY + wave + 4);
+      }
+      ctx.stroke();
+    }
+
+    // Industrial machinery & steam pipes (left & right foreground)
+    ctx.fillStyle = '#09141c';
+    ctx.fillRect(0, H - 110, 190, 110);
+    ctx.fillRect(W - 210, H - 130, 210, 130);
+    // Boiler tank
+    ctx.fillStyle = '#122634';
+    ctx.fillRect(28, H - 175, 84, 95);
+    ctx.strokeStyle = '#2c5f85';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(28, H - 175, 84, 95);
+
+    // Steam pipes
+    ctx.strokeStyle = '#335c75';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(70, H - 175); ctx.lineTo(70, H - 245); ctx.lineTo(175, H - 245);
+    ctx.moveTo(W - 90, H - 130); ctx.lineTo(W - 90, H - 220); ctx.lineTo(W - 190, H - 220);
+    ctx.stroke();
+
+    // Animated rising steam puffs from pipes
+    for (let i = 0; i < 6; i++) {
+      const phase = (t * 0.6 + i * 0.35) % 1;
+      const sx = 175 + phase * 35 + Math.sin(t * 3 + i) * 6;
+      const sy = H - 245 - phase * 70;
+      ctx.fillStyle = `rgba(202, 240, 248, ${(1 - phase) * 0.28})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 8 + phase * 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      const rx = W - 190 - phase * 30;
+      const ry = H - 220 - phase * 65;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 7 + phase * 15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Animated diagonal monsoon rain
+    ctx.strokeStyle = 'rgba(173, 232, 244, 0.35)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let i = 0; i < 140; i++) {
+      const rx = ((i * 73 + t * 180) % (W + 80)) - 40;
+      const ry = ((i * 137 + t * 520) % (H + 40)) - 20;
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 7, ry + 18);
+    }
+    ctx.stroke();
+  }
+
   function render() {
+    if (currentState === GAME_STATES.OPENING || currentState === GAME_STATES.RULES || currentState === GAME_STATES.LEVEL_SELECT) {
+      renderOpeningBackground(performance.now() / 1000);
+      return;
+    }
+
     ctx.fillStyle = '#0b1622';
     ctx.fillRect(0, 0, W, H);
 
@@ -624,9 +714,11 @@
   });
 
   // UI Navigation Bindings
-  document.getElementById('open-play-btn').addEventListener('click', () => startNewMission(0));
-  document.getElementById('open-levels-btn').addEventListener('click', () => setState(GAME_STATES.LEVEL_SELECT));
-  document.getElementById('open-rules-btn').addEventListener('click', () => setState(GAME_STATES.RULES));
+  document.getElementById('open-play-btn').addEventListener('click', () => {
+    initAudio();
+    setState(GAME_STATES.RULES);
+  });
+  document.getElementById('rules-continue-btn').addEventListener('click', () => setState(GAME_STATES.LEVEL_SELECT));
   document.getElementById('rules-back-btn').addEventListener('click', () => setState(GAME_STATES.OPENING));
   document.getElementById('level-back-btn').addEventListener('click', () => setState(GAME_STATES.OPENING));
 
