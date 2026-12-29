@@ -1250,7 +1250,10 @@
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#90e0ef';
-    ctx.fillText(`CYCLES: ${cycleState.completedCycles}/${cfg.targetCycles}  |  STEP: ${cycleState.currentStep + 1}/${cfg.sequence.length}  |  OK:${cycleState.correctOps} ERR:${cycleState.incorrectOps}`, 22, 85);
+    const lvl = LEVELS[currentLevelIdx];
+    const mainNode = autoclaveNodes[0];
+    const pStatus = !mainNode ? 'SAFE PRESSURE' : mainNode.pressure > mainNode.safeMax ? 'PRESSURE TOO HIGH' : mainNode.pressure >= mainNode.safeMin ? 'SAFE PRESSURE' : 'LOW PRESSURE';
+    ctx.fillText(`CYCLES: ${cycleState.completedCycles}/${cfg.targetCycles} | STEP: ${cycleState.currentStep + 1}/${cfg.sequence.length} | SAFE: ${lvl.safeMin}-${lvl.safeMax} | ${pStatus}`, 22, 85);
     if (cfg.showHint) {
       ctx.fillStyle = '#ffd166';
       ctx.fillText(`NEXT ACTION: ${expected.action} ${expected.valveId} (Move: WASD | E/Click)`, 22, 103);
@@ -1287,7 +1290,7 @@
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'right';
     ctx.fillStyle = waterCountdown <= 3 ? '#ff4d6d' : '#38bdf8';
-    ctx.fillText(`WATER RISE IN: ${Math.ceil(waterCountdown)}s`, W - 20, 85);
+    ctx.fillText(`WATER: ${waterLevel}px | RISE: ${Math.ceil(waterCountdown)}s`, W - 20, 85);
 
     if (waterLevel >= FLOODING_THRESHOLD * 0.65) {
       ctx.font = 'bold 13px sans-serif';
@@ -1416,6 +1419,9 @@
   });
   pauseBtn.addEventListener('click', () => {
     if (currentState === GAME_STATES.GAMEPLAY) setState(GAME_STATES.PAUSED);
+  });
+  document.getElementById('hud-restart-btn').addEventListener('click', () => {
+    if (currentState === GAME_STATES.GAMEPLAY || currentState === GAME_STATES.PAUSED) resetLevel();
   });
 
   // Initialize on Opening Screen & start loop
