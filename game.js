@@ -59,6 +59,26 @@
   // =========================================================================
   // 3. CENTRALIZED STATE & ENTITY CONTAINERS
   // =========================================================================
+  const STORAGE_KEY = 'monsoon_autoclave_unlocked';
+  let maxUnlockedLevel = 1;
+
+  function loadProgress() {
+    try {
+      const saved = parseInt(localStorage.getItem(STORAGE_KEY), 10);
+      if (!isNaN(saved) && saved >= 1 && saved <= LEVELS.length) {
+        maxUnlockedLevel = saved;
+      }
+    } catch (_) {}
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, String(maxUnlockedLevel));
+    } catch (_) {}
+  }
+
+  loadProgress();
+
   let currentState = GAME_STATES.OPENING;
   let hasSeenRules = false;
   let currentLevelIdx = 0;
@@ -126,6 +146,9 @@
     if (newState === GAME_STATES.RULES) {
       hasSeenRules = true;
     }
+    if (newState === GAME_STATES.LEVEL_SELECT) {
+      renderLevelCards();
+    }
     currentState = newState;
 
     // Hide all modal screens, then show only the active state's screen (if any)
@@ -157,6 +180,7 @@
   }
 
   function loadLevel(levelIdx) {
+    if (levelIdx + 1 > maxUnlockedLevel) return false;
     currentLevelIdx = Math.max(0, Math.min(LEVELS.length - 1, levelIdx));
     const lvl = LEVELS[currentLevelIdx];
 
@@ -198,6 +222,7 @@
   }
 
   function startNewMission(levelIdx = 0) {
+    if (levelIdx + 1 > maxUnlockedLevel) return;
     initAudio();
     score = 0;
     loadLevel(levelIdx);
@@ -462,6 +487,11 @@
       gameoverStats.textContent = `Level ${lvl.id} (${lvl.name}) — Final Score: ${score}`;
       setState(GAME_STATES.GAME_OVER);
     } else if (sterileProgress >= lvl.targetSterile) {
+      // Unlock only the next level
+      if (lvl.id + 1 > maxUnlockedLevel && lvl.id + 1 <= LEVELS.length) {
+        maxUnlockedLevel = lvl.id + 1;
+        saveProgress();
+      }
       if (currentLevelIdx === LEVELS.length - 1) {
         victoryStats.textContent = `All 5 sectors sterilized! Final Score: ${score}`;
         setState(GAME_STATES.FINAL_VICTORY);
@@ -717,13 +747,34 @@
   canvas.addEventListener('mousedown', e => handleInput('mousedown', e));
   window.addEventListener('mouseup', e => handleInput('mouseup', e));
 
-  // Build Level Selection Buttons
-  LEVELS.forEach((lvl, idx) => {
-    const btn = document.createElement('button');
-    btn.className = 'lvl-btn';
-    btn.textContent = `${lvl.id}. ${lvl.name}`;
-    btn.addEventListener('click', () => startNewMission(idx));
-    levelButtonsContainer.appendChild(btn);
+  // Build & Refresh 5 Level Selection Cards
+  function renderLevelCards() {
+    levelButtonsContainer.innerHTML = '';
+    LEVELS.forEach((lvl, idx) => {
+      const isLocked = lvl.id > maxUnlockedLevel;
+      const isCompleted = lvl.id < maxUnlockedLevel;
+      const card = document.createElement('button');
+      card.className = 'lvl-card' + (isLocked ? ' locked' : '');
+      card.disabled = isLocked;
+      card.innerHTML = `
+        <span class="lvl-card-num">LEVEL ${lvl.id}</span>
+        <span class="lvl-card-name">${lvl.name}</span>
+        <span class="lvl-card-status">${isLocked ? '🔒' : isCompleted ? '✅' : '▶'}</span>
+      `;
+      if (!isLocked) {
+        card.addEventListener('click', () => startNewMission(idx));
+      }
+      levelButtonsContainer.appendChild(card);
+    });
+  }
+  renderLevelCards();
+
+  document.getElementById('reset-progress-btn').addEventListener('click', () => {
+    if (window.confirm('Reset all progress? Only Level 1 will remain unlocked.')) {
+      maxUnlockedLevel = 1;
+      saveProgress();
+      renderLevelCards();
+    }
   });
 
   // UI Navigation Bindings

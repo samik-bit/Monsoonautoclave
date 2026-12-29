@@ -308,6 +308,63 @@ kbd {
   gap: 8px;
 }
 
+.level-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  max-width: 860px;
+  width: 100%;
+}
+
+.lvl-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 10px;
+  border-radius: 8px;
+  border: 1px solid #264b68;
+  background: #0f2436;
+  color: #caf0f8;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s, background 0.15s;
+}
+
+.lvl-card:hover:not(:disabled) {
+  background: #0077b6;
+  border-color: #00f5d4;
+  transform: translateY(-2px);
+}
+
+.lvl-card.locked {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: #091521;
+  border-color: #193044;
+}
+
+.lvl-card-num {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #00f5d4;
+}
+
+.lvl-card.locked .lvl-card-num {
+  color: #6c8ba3;
+}
+
+.lvl-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.lvl-card-status {
+  font-size: 18px;
+}
+
 .lvl-btn {
   padding: 6px 14px;
   border-radius: 6px;
