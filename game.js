@@ -49,11 +49,11 @@
   // 2. 5 PLAYABLE LEVELS CONFIGURATION
   // =========================================================================
   const LEVELS = [
-    { id: 1, name: 'First Drizzle', targetSterile: 100, rainCount: 70, windX: 0, puddles: 2, lightningRate: 0, spawnInterval: 1.7, maxEnemies: 7, enemyTypes: ['spore'] },
-    { id: 2, name: 'Rising Damp', targetSterile: 140, rainCount: 130, windX: -25, puddles: 5, lightningRate: 0, spawnInterval: 1.4, maxEnemies: 10, enemyTypes: ['spore', 'mold'] },
-    { id: 3, name: 'Gale Force', targetSterile: 180, rainCount: 190, windX: -95, puddles: 5, lightningRate: 0, spawnInterval: 1.2, maxEnemies: 12, enemyTypes: ['spore', 'mold', 'slime'] },
-    { id: 4, name: 'Thunderhead', targetSterile: 220, rainCount: 240, windX: 75, puddles: 6, lightningRate: 4.5, spawnInterval: 1.05, maxEnemies: 14, enemyTypes: ['mold', 'slime', 'acid'] },
-    { id: 5, name: 'Eye of the Monsoon', targetSterile: 260, rainCount: 300, windX: -115, puddles: 7, lightningRate: 3.2, spawnInterval: 1.1, maxEnemies: 15, enemyTypes: ['spore', 'mold', 'slime', 'acid'], hasBoss: true }
+    { id: 1, name: 'First Drizzle', targetSterile: 100, safeMin: 40, safeMax: 80, rainCount: 70, windX: 0, puddles: 2, lightningRate: 0, spawnInterval: 1.7, maxEnemies: 7, enemyTypes: ['spore'] },
+    { id: 2, name: 'Rising Damp', targetSterile: 140, safeMin: 45, safeMax: 80, rainCount: 130, windX: -25, puddles: 5, lightningRate: 0, spawnInterval: 1.4, maxEnemies: 10, enemyTypes: ['spore', 'mold'] },
+    { id: 3, name: 'Gale Force', targetSterile: 180, safeMin: 50, safeMax: 82, rainCount: 190, windX: -95, puddles: 5, lightningRate: 0, spawnInterval: 1.2, maxEnemies: 12, enemyTypes: ['spore', 'mold', 'slime'] },
+    { id: 4, name: 'Thunderhead', targetSterile: 220, safeMin: 52, safeMax: 78, rainCount: 240, windX: 75, puddles: 6, lightningRate: 4.5, spawnInterval: 1.05, maxEnemies: 14, enemyTypes: ['mold', 'slime', 'acid'] },
+    { id: 5, name: 'Eye of the Monsoon', targetSterile: 260, safeMin: 55, safeMax: 75, rainCount: 300, windX: -115, puddles: 7, lightningRate: 3.2, spawnInterval: 1.1, maxEnemies: 15, enemyTypes: ['spore', 'mold', 'slime', 'acid'], hasBoss: true }
   ];
 
   // Separate level-specific valve sequence configuration objects
@@ -255,7 +255,7 @@
 
   let autoclaveNodes = [];
 
-  function createAutoclaveNode(id, x, y, trayCount = 2) {
+  function createAutoclaveNode(id, x, y, trayCount = 2, safeMin = 45, safeMax = 80) {
     const trays = [];
     for (let i = 0; i < trayCount; i++) {
       trays.push({ id: i + 1, status: TRAY_STATUS.WAITING, progress: 0 });
@@ -267,8 +267,8 @@
       w: 120,
       h: 82,
       pressure: 30,
-      safeMin: 45,
-      safeMax: 80,
+      safeMin,
+      safeMax,
       excessiveMax: 95,
       inletOpen: false,
       outletOpen: false,
@@ -329,14 +329,14 @@
     // Spawn reusable autoclave machinery nodes per level
     autoclaveNodes = [];
     if (lvl.id <= 2) {
-      autoclaveNodes.push(createAutoclaveNode('AC-1', W / 2, 225, 2));
+      autoclaveNodes.push(createAutoclaveNode('AC-1', W / 2, 225, 2, lvl.safeMin, lvl.safeMax));
     } else if (lvl.id <= 4) {
-      autoclaveNodes.push(createAutoclaveNode('AC-1', 310, 225, 2));
-      autoclaveNodes.push(createAutoclaveNode('AC-2', W - 310, 225, 2));
+      autoclaveNodes.push(createAutoclaveNode('AC-1', 310, 225, 2, lvl.safeMin, lvl.safeMax));
+      autoclaveNodes.push(createAutoclaveNode('AC-2', W - 310, 225, 2, lvl.safeMin, lvl.safeMax));
     } else {
-      autoclaveNodes.push(createAutoclaveNode('AC-1', 260, 225, 2));
-      autoclaveNodes.push(createAutoclaveNode('AC-2', W / 2, 225, 2));
-      autoclaveNodes.push(createAutoclaveNode('AC-3', W - 260, 225, 2));
+      autoclaveNodes.push(createAutoclaveNode('AC-1', 260, 225, 2, lvl.safeMin, lvl.safeMax));
+      autoclaveNodes.push(createAutoclaveNode('AC-2', W / 2, 225, 2, lvl.safeMin, lvl.safeMax));
+      autoclaveNodes.push(createAutoclaveNode('AC-3', W - 260, 225, 2, lvl.safeMin, lvl.safeMax));
     }
 
     // Initialize cycle-driven state for this level
@@ -932,16 +932,17 @@
     ctx.arc(left + 12, top + 12, 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Pressure Gauge (top-right of chamber)
+    // Pressure Gauge (top-right of chamber): Blue = low, Green = safe, Red = dangerous
     const gx = left + node.w - 20;
     const gy = top + 18;
+    const gaugeColor = node.pressure < node.safeMin ? '#38bdf8' : node.pressure <= node.safeMax ? '#06d6a0' : '#ff4d6d';
     ctx.fillStyle = '#07131e';
     ctx.beginPath(); ctx.arc(gx, gy, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#06d6a0';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(gx, gy, 11, -Math.PI * 0.25, Math.PI * 0.25); ctx.stroke();
+    ctx.strokeStyle = gaugeColor;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(gx, gy, 11, 0, Math.PI * 2); ctx.stroke();
     const needleAngle = -Math.PI * 0.75 + (node.pressure / 100) * Math.PI * 1.5;
-    ctx.strokeStyle = node.pressure > node.excessiveMax ? '#ff4d6d' : '#ffd166';
+    ctx.strokeStyle = gaugeColor;
     ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(needleAngle) * 10, gy + Math.sin(needleAngle) * 10); ctx.stroke();
 
     // Sealed Trays inside chamber
