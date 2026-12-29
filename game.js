@@ -504,10 +504,9 @@
   }
 
   // =========================================================================
-  // 7. RENDERING LOGIC (Purely draws current state; no gameplay mutation)
+  // 7. REUSABLE 2D CANVAS ENVIRONMENT & RENDERING FUNCTIONS
   // =========================================================================
-  function renderOpeningBackground(t) {
-    // Stormy monsoon sky gradient
+  function drawRainySky(t) {
     const sky = ctx.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, '#07131f');
     sky.addColorStop(0.55, '#0f293d');
@@ -515,68 +514,163 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Distant hillside silhouettes & paddy terraces
+    // Drifting storm clouds
+    ctx.fillStyle = 'rgba(18, 42, 62, 0.55)';
+    for (let i = 0; i < 5; i++) {
+      const cx = ((i * 230 + t * 14) % (W + 180)) - 90;
+      const cy = 58 + (i % 2) * 24;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 95, 28, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawHillsidePaddyTerraces(t) {
     const terraceColors = ['#0c2b2e', '#103a38', '#154a42', '#1b5b49'];
     for (let i = 0; i < 4; i++) {
-      const baseY = 255 + i * 55;
+      const baseY = 235 + i * 52;
       ctx.fillStyle = terraceColors[i];
       ctx.beginPath();
       ctx.moveTo(0, H);
       for (let x = 0; x <= W; x += 40) {
-        const wave = Math.sin(x * 0.008 + i * 1.4) * 18 + Math.cos(x * 0.015 - i) * 8;
+        const wave = Math.sin(x * 0.008 + i * 1.4) * 16 + Math.cos(x * 0.015 - i) * 7;
         ctx.lineTo(x, baseY + wave);
       }
       ctx.lineTo(W, H);
       ctx.closePath();
       ctx.fill();
 
-      // Shimmering water reflection on paddy terrace rim
       ctx.strokeStyle = `rgba(144, 224, 239, ${0.14 + 0.06 * Math.sin(t * 2 + i)})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 40) {
-        const wave = Math.sin(x * 0.008 + i * 1.4) * 18 + Math.cos(x * 0.015 - i) * 8;
+        const wave = Math.sin(x * 0.008 + i * 1.4) * 16 + Math.cos(x * 0.015 - i) * 7;
         if (x === 0) ctx.moveTo(x, baseY + wave + 4);
         else ctx.lineTo(x, baseY + wave + 4);
       }
       ctx.stroke();
     }
+  }
 
-    // Industrial machinery & steam pipes (left & right foreground)
+  function drawStoneWallsAndChannels(t) {
+    // Retaining stone wall along mid-ground
+    ctx.fillStyle = '#1b2836';
+    ctx.fillRect(0, 400, W, 28);
+    ctx.strokeStyle = '#2d4256';
+    ctx.lineWidth = 1.5;
+    for (let x = 0; x < W; x += 36) {
+      ctx.strokeRect(x, 400, 36, 14);
+      ctx.strokeRect(x - 18, 414, 36, 14);
+    }
+
+    // Monsoon water channel at bottom
+    ctx.fillStyle = 'rgba(0, 119, 182, 0.38)';
+    ctx.fillRect(0, H - 36, W, 36);
+    ctx.strokeStyle = 'rgba(144, 224, 239, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let x = 0; x < W; x += 48) {
+      const offset = (t * 60 + x) % W;
+      ctx.moveTo(offset, H - 20);
+      ctx.lineTo(offset + 22, H - 20);
+    }
+    ctx.stroke();
+  }
+
+  function drawSteamPipesAndMachinery(t) {
+    // Decorative background industrial machinery (muted slate so controls pop)
     ctx.fillStyle = '#09141c';
     ctx.fillRect(0, H - 110, 190, 110);
     ctx.fillRect(W - 210, H - 130, 210, 130);
-    // Boiler tank
+
     ctx.fillStyle = '#122634';
     ctx.fillRect(28, H - 175, 84, 95);
-    ctx.strokeStyle = '#2c5f85';
+    ctx.strokeStyle = '#234763';
     ctx.lineWidth = 2;
     ctx.strokeRect(28, H - 175, 84, 95);
 
-    // Steam pipes
-    ctx.strokeStyle = '#335c75';
+    // Overhead & side steam pipes
+    ctx.strokeStyle = '#2c4f66';
     ctx.lineWidth = 10;
     ctx.beginPath();
     ctx.moveTo(70, H - 175); ctx.lineTo(70, H - 245); ctx.lineTo(175, H - 245);
     ctx.moveTo(W - 90, H - 130); ctx.lineTo(W - 90, H - 220); ctx.lineTo(W - 190, H - 220);
     ctx.stroke();
 
-    // Animated rising steam puffs from pipes
+    // Animated steam puffs
     for (let i = 0; i < 6; i++) {
       const phase = (t * 0.6 + i * 0.35) % 1;
       const sx = 175 + phase * 35 + Math.sin(t * 3 + i) * 6;
       const sy = H - 245 - phase * 70;
-      ctx.fillStyle = `rgba(202, 240, 248, ${(1 - phase) * 0.28})`;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 8 + phase * 18, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = `rgba(202, 240, 248, ${(1 - phase) * 0.24})`;
+      ctx.beginPath(); ctx.arc(sx, sy, 8 + phase * 18, 0, Math.PI * 2); ctx.fill();
 
       const rx = W - 190 - phase * 30;
       const ry = H - 220 - phase * 65;
-      ctx.beginPath();
-      ctx.arc(rx, ry, 7 + phase * 15, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(rx, ry, 7 + phase * 15, 0, Math.PI * 2); ctx.fill();
     }
+  }
+
+  function drawPlatforms() {
+    // Upper walkable platform
+    ctx.fillStyle = 'rgba(20, 46, 68, 0.88)';
+    ctx.fillRect(140, 170, W - 280, 130);
+    ctx.strokeStyle = '#00b4d8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(140, 170, W - 280, 130);
+
+    // Lower walkable platform
+    ctx.fillStyle = 'rgba(18, 40, 60, 0.9)';
+    ctx.fillRect(80, 340, W - 160, 180);
+    ctx.strokeStyle = '#00b4d8';
+    ctx.strokeRect(80, 340, W - 160, 180);
+
+    // Connecting access ramps/walkways
+    ctx.fillStyle = 'rgba(28, 62, 88, 0.95)';
+    ctx.fillRect(210, 300, 70, 40);
+    ctx.fillRect(W - 280, 300, 70, 40);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(210, 300, 70, 40);
+    ctx.strokeRect(W - 280, 300, 70, 40);
+  }
+
+  function drawInteractiveControls(t) {
+    // Visually distinguishable interactive stations (bright glow + [E] hint)
+    const stations = [
+      { x: 220, y: 225, label: 'VALVE A', color: '#00f5d4' },
+      { x: W - 220, y: 225, label: 'VALVE B', color: '#00f5d4' },
+      { x: W / 2, y: 430, label: 'CORE LEVER', color: '#fcbf49' }
+    ];
+    for (const st of stations) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+      ctx.strokeStyle = st.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, 18 + pulse * 4, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = st.color;
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(st.label, st.x, st.y - 26);
+
+      if (Math.hypot(player.x - st.x, player.y - st.y) < 55) {
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText('[E] INTERACT', st.x, st.y + 32);
+      }
+    }
+  }
+
+  function renderOpeningBackground(t) {
+    drawRainySky(t);
+    drawHillsidePaddyTerraces(t);
+    drawSteamPipesAndMachinery(t);
 
     // Animated diagonal monsoon rain
     ctx.strokeStyle = 'rgba(173, 232, 244, 0.35)';
@@ -592,20 +686,21 @@
   }
 
   function render() {
+    const t = performance.now() / 1000;
     if (currentState === GAME_STATES.OPENING || currentState === GAME_STATES.RULES || currentState === GAME_STATES.LEVEL_SELECT) {
-      renderOpeningBackground(performance.now() / 1000);
+      renderOpeningBackground(t);
       return;
     }
 
-    ctx.fillStyle = '#0b1622';
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.strokeStyle = 'rgba(30, 65, 95, 0.25)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = 0; y < H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    drawRainySky(t);
+    drawHillsidePaddyTerraces(t);
+    drawStoneWallsAndChannels(t);
+    drawSteamPipesAndMachinery(t);
 
     if (currentState !== GAME_STATES.GAMEPLAY && currentState !== GAME_STATES.PAUSED) return;
+
+    drawPlatforms();
+    drawInteractiveControls(t);
 
     for (const p of puddles) {
       ctx.fillStyle = 'rgba(0, 119, 182, 0.28)';
