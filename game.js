@@ -176,9 +176,9 @@
   ];
 
   const CONTROL_STATIONS = [
-    { id: 'valveA', x: 220, y: 225, label: 'VALVE A', color: '#00f5d4', cooldown: 0 },
-    { id: 'valveB', x: W - 220, y: 225, label: 'VALVE B', color: '#00f5d4', cooldown: 0 },
-    { id: 'coreLever', x: W / 2, y: 430, label: 'CORE LEVER', color: '#fcbf49', cooldown: 0 }
+    { id: 'VALVE-A', x: 220, y: 225, label: 'VALVE A', color: '#00f5d4', open: false, angle: 0, enabled: true, cooldown: 0 },
+    { id: 'VALVE-B', x: W - 220, y: 225, label: 'VALVE B', color: '#00f5d4', open: false, angle: 0, enabled: true, cooldown: 0 },
+    { id: 'CORE-LEVER', x: W / 2, y: 430, label: 'CORE LEVER', color: '#fcbf49', open: false, angle: 0, enabled: true, cooldown: 0 }
   ];
   const INTERACT_RANGE = 58;
 
@@ -210,8 +210,8 @@
       outletOpen: false,
       chamberStatus: 'IDLE',
       trays,
-      inletPos: { x: x - 42, y: y + 52, label: `${id} INLET` },
-      outletPos: { x: x + 42, y: y + 52, label: `${id} OUTLET` }
+      inletPos: { id: `${id}-INLET`, x: x - 42, y: y + 52, label: `${id} INLET`, angle: 0, enabled: true },
+      outletPos: { id: `${id}-OUTLET`, x: x + 42, y: y + 52, label: `${id} OUTLET`, angle: 0, enabled: true }
     };
   }
 
@@ -354,39 +354,45 @@
     playTone(520 + Math.random() * 140, 'triangle', 0.06, 0.04, 240);
   }
 
-  function interactWithNearbyControl() {
+  function toggleControlAt(targetX, targetY, range) {
     for (const node of autoclaveNodes) {
-      if (Math.hypot(player.x - node.inletPos.x, player.y - node.inletPos.y) <= INTERACT_RANGE) {
+      if (node.inletPos.enabled && Math.hypot(targetX - node.inletPos.x, targetY - node.inletPos.y) <= range) {
         node.inletOpen = !node.inletOpen;
-        addFloatingText(node.inletPos.x, node.inletPos.y - 20, `${node.id} INLET ${node.inletOpen ? 'OPEN' : 'CLOSED'}`, '#00f5d4');
+        addFloatingText(node.inletPos.x, node.inletPos.y - 20, `${node.inletPos.id}: ${node.inletOpen ? 'OPEN' : 'CLOSED'}`, '#00f5d4');
         playTone(460, 'triangle', 0.12, 0.08, 620);
         return true;
       }
-      if (Math.hypot(player.x - node.outletPos.x, player.y - node.outletPos.y) <= INTERACT_RANGE) {
+      if (node.outletPos.enabled && Math.hypot(targetX - node.outletPos.x, targetY - node.outletPos.y) <= range) {
         node.outletOpen = !node.outletOpen;
-        addFloatingText(node.outletPos.x, node.outletPos.y - 20, `${node.id} OUTLET ${node.outletOpen ? 'OPEN' : 'CLOSED'}`, '#fcbf49');
+        addFloatingText(node.outletPos.x, node.outletPos.y - 20, `${node.outletPos.id}: ${node.outletOpen ? 'OPEN' : 'CLOSED'}`, '#fcbf49');
         playTone(340, 'triangle', 0.12, 0.08, 220);
         return true;
       }
     }
 
     for (const st of CONTROL_STATIONS) {
-      if (Math.hypot(player.x - st.x, player.y - st.y) <= INTERACT_RANGE) {
-        if (st.cooldown > 0) {
-          addFloatingText(st.x, st.y - 24, 'COOLING...', '#90e0ef');
+      if (Math.hypot(targetX - st.x, targetY - st.y) <= range) {
+        if (!st.enabled) {
+          addFloatingText(st.x, st.y - 24, `${st.label} DISABLED`, '#ff4d6d');
           return true;
         }
-        st.cooldown = 3.5;
-        sterileProgress += 18;
-        score += 150;
-        player.pressure = Math.min(player.maxPressure, player.pressure + 25);
-        addParticles(st.x, st.y, st.color, 18, 160);
-        addFloatingText(st.x, st.y - 28, `${st.label} ACTIVATED! +150`, st.color);
-        playTone(440, 'triangle', 0.16, 0.09, 660);
+        st.open = !st.open;
+        if (st.open) {
+          sterileProgress += 12;
+          score += 100;
+          player.pressure = Math.min(player.maxPressure, player.pressure + 20);
+        }
+        addParticles(st.x, st.y, st.color, 14, 140);
+        addFloatingText(st.x, st.y - 28, `${st.label} ${st.open ? 'OPEN' : 'CLOSED'}`, st.color);
+        playTone(st.open ? 480 : 320, 'triangle', 0.14, 0.09, st.open ? 660 : 220);
         return true;
       }
     }
     return false;
+  }
+
+  function interactWithNearbyControl() {
+    return toggleControlAt(player.x, player.y, INTERACT_RANGE);
   }
 
   function resolveObstacleCollision(entity) {
@@ -475,11 +481,23 @@
     player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
 
     for (const st of CONTROL_STATIONS) {
-      if (st.cooldown > 0) st.cooldown = Math.max(0, st.cooldown - dt);
+      const targetAngle = st.open ? Math.PI / 2 : 0;
+      st.angle += (targetAngle - st.angle) * Math.min(1, dt * 10);
+      if (st.open && st.enabled && Math.random() < 0.25) {
+        particles.push({ x: st.x, y: st.y - 10, vx: (Math.random() - 0.5) * 20, vy: -45 - Math.random() * 25, life: 0.45, maxLife: 0.45, r: 3, color: '#caf0f8' });
+      }
     }
 
     // Update reusable autoclave nodes
     for (const node of autoclaveNodes) {
+      node.inletPos.angle += ((node.inletOpen ? Math.PI / 2 : 0) - node.inletPos.angle) * Math.min(1, dt * 10);
+      node.outletPos.angle += ((node.outletOpen ? Math.PI / 2 : 0) - node.outletPos.angle) * Math.min(1, dt * 10);
+      if (node.inletOpen && Math.random() < 0.25) {
+        particles.push({ x: node.inletPos.x, y: node.inletPos.y - 8, vx: 0, vy: -40, life: 0.35, maxLife: 0.35, r: 3, color: '#00f5d4' });
+      }
+      if (node.outletOpen && Math.random() < 0.25) {
+        particles.push({ x: node.outletPos.x, y: node.outletPos.y - 8, vx: 0, vy: -40, life: 0.35, maxLife: 0.35, r: 3, color: '#fcbf49' });
+      }
       if (node.inletOpen) node.pressure = Math.min(100, node.pressure + 16 * dt);
       if (node.outletOpen) node.pressure = Math.max(0, node.pressure - 22 * dt);
       if (!node.inletOpen && !node.outletOpen) node.pressure = Math.max(0, node.pressure - 2 * dt);
@@ -830,22 +848,31 @@
       ctx.fillText(`T${tr.id}: ${tr.status.toUpperCase()}`, left + 18, ty + 10);
     });
 
-    // Control Valves (Inlet & Outlet)
+    // Control Valves (Inlet & Outlet) with rotation animation & enabled state
     [
       { pos: node.inletPos, open: node.inletOpen, color: '#00f5d4', name: 'INLET' },
       { pos: node.outletPos, open: node.outletOpen, color: '#fcbf49', name: 'OUTLET' }
     ].forEach(v => {
       const inRange = Math.hypot(player.x - v.pos.x, player.y - v.pos.y) <= INTERACT_RANGE;
-      ctx.fillStyle = v.open ? v.color : '#1b384f';
-      ctx.beginPath(); ctx.arc(v.pos.x, v.pos.y, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.translate(v.pos.x, v.pos.y);
+      ctx.rotate(v.pos.angle);
+      ctx.fillStyle = !v.pos.enabled ? '#2b3a47' : v.open ? v.color : '#1b384f';
+      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = inRange ? '#ffffff' : v.color;
       ctx.lineWidth = inRange ? 2.5 : 1.5;
       ctx.stroke();
+      // Valve crossbar for visible rotation
+      ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#caf0f8';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(v.name, v.pos.x, v.pos.y + 18);
       if (inRange) {
         ctx.fillStyle = '#ffd166';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`[E] ${v.name}`, v.pos.x, v.pos.y + 20);
+        ctx.fillText(`[E] ${v.open ? 'CLOSE' : 'OPEN'}`, v.pos.x, v.pos.y + 29);
       }
     });
   }
@@ -879,25 +906,32 @@
       const dist = Math.hypot(player.x - st.x, player.y - st.y);
       const inRange = dist <= INTERACT_RANGE;
       const pulse = 0.5 + 0.5 * Math.sin(t * 4);
-      ctx.strokeStyle = st.cooldown > 0 ? '#6c8ba3' : st.color;
+      ctx.strokeStyle = !st.enabled ? '#4a6478' : st.color;
       ctx.lineWidth = inRange ? 3.5 : 2.5;
       ctx.beginPath();
       ctx.arc(st.x, st.y, 18 + pulse * 4, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = st.cooldown > 0 ? '#4a6478' : st.color;
+      ctx.save();
+      ctx.translate(st.x, st.y);
+      ctx.rotate(st.angle);
+      ctx.fillStyle = !st.enabled ? '#2b3a47' : st.open ? st.color : '#1b384f';
       ctx.beginPath();
-      ctx.arc(st.x, st.y, 8, 0, Math.PI * 2);
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.stroke();
+      ctx.restore();
 
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(st.label, st.x, st.y - 26);
+      ctx.fillText(`${st.label} (${st.open ? 'OPEN' : 'CLOSED'})`, st.x, st.y - 26);
 
       if (inRange) {
         ctx.fillStyle = '#ffd166';
-        ctx.fillText(st.cooldown > 0 ? 'COOLING...' : `[E] USE ${st.label}`, st.x, st.y + 32);
+        ctx.fillText(!st.enabled ? 'DISABLED' : `[E] / CLICK`, st.x, st.y + 32);
       }
     }
   }
@@ -1084,7 +1118,11 @@
       mouse.y = ((e.clientY - rect.top) / rect.height) * H;
     } else if (type === 'mousedown') {
       initAudio();
-      if (currentState === GAME_STATES.GAMEPLAY) mouse.down = true;
+      if (currentState === GAME_STATES.GAMEPLAY) {
+        if (!toggleControlAt(mouse.x, mouse.y, 26)) {
+          mouse.down = true;
+        }
+      }
     } else if (type === 'mouseup') {
       mouse.down = false;
     }
