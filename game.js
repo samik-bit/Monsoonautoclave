@@ -1310,11 +1310,10 @@
         if (!interactWithNearbyControl()) triggerAutoclavePulse();
       } else if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && currentState === GAME_STATES.GAMEPLAY) {
         triggerAutoclavePulse();
-      } else if (e.code === 'KeyP') {
+      } else if (e.code === 'KeyP' || e.code === 'Escape') {
         if (currentState === GAME_STATES.GAMEPLAY) setState(GAME_STATES.PAUSED);
         else if (currentState === GAME_STATES.PAUSED) setState(GAME_STATES.GAMEPLAY);
-      } else if (e.code === 'Escape') {
-        if (currentState !== GAME_STATES.OPENING) setState(GAME_STATES.OPENING);
+        else if (e.code === 'Escape' && currentState !== GAME_STATES.OPENING) setState(GAME_STATES.OPENING);
       } else if (e.code === 'KeyR') {
         if (currentState === GAME_STATES.GAMEPLAY || currentState === GAME_STATES.PAUSED || currentState === GAME_STATES.GAME_OVER) {
           resetLevel();
@@ -1399,6 +1398,7 @@
 
   document.getElementById('resume-btn').addEventListener('click', () => setState(GAME_STATES.GAMEPLAY));
   document.getElementById('restart-level-btn').addEventListener('click', resetLevel);
+  document.getElementById('pause-levels-btn').addEventListener('click', () => setState(GAME_STATES.LEVEL_SELECT));
   document.getElementById('pause-menu-btn').addEventListener('click', () => setState(GAME_STATES.OPENING));
 
   document.getElementById('next-level-btn').addEventListener('click', () => {
