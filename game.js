@@ -50,7 +50,7 @@
   // =========================================================================
   const LEVELS = [
     { id: 1, name: 'Basic Valve Training', targetSterile: 100, safeMin: 35, safeMax: 85, waterRiseInterval: 25, rainCount: 50, windX: 0, puddles: 1, lightningRate: 0, spawnInterval: 2.2, maxEnemies: 5, enemyTypes: ['spore'] },
-    { id: 2, name: 'Rising Damp', targetSterile: 140, safeMin: 45, safeMax: 80, waterRiseInterval: 14, rainCount: 130, windX: -25, puddles: 5, lightningRate: 0, spawnInterval: 1.4, maxEnemies: 10, enemyTypes: ['spore', 'mold'] },
+    { id: 2, name: 'Pressure Management', targetSterile: 140, safeMin: 50, safeMax: 72, waterRiseInterval: 12, rainCount: 130, windX: -25, puddles: 5, lightningRate: 0, spawnInterval: 1.4, maxEnemies: 10, enemyTypes: ['spore', 'mold'] },
     { id: 3, name: 'Gale Force', targetSterile: 180, safeMin: 50, safeMax: 82, waterRiseInterval: 10, rainCount: 190, windX: -95, puddles: 5, lightningRate: 0, spawnInterval: 1.2, maxEnemies: 12, enemyTypes: ['spore', 'mold', 'slime'] },
     { id: 4, name: 'Thunderhead', targetSterile: 220, safeMin: 52, safeMax: 78, waterRiseInterval: 10, rainCount: 240, windX: 75, puddles: 6, lightningRate: 4.5, spawnInterval: 1.05, maxEnemies: 14, enemyTypes: ['mold', 'slime', 'acid'] },
     { id: 5, name: 'Eye of the Monsoon', targetSterile: 260, safeMin: 55, safeMax: 75, waterRiseInterval: 10, rainCount: 300, windX: -115, puddles: 7, lightningRate: 3.2, spawnInterval: 1.1, maxEnemies: 15, enemyTypes: ['spore', 'mold', 'slime', 'acid'], hasBoss: true }
@@ -72,6 +72,7 @@
       targetCycles: 2,
       sequence: [
         { valveId: 'AC-1-INLET', action: 'OPEN' },
+        { valveId: 'VALVE-A', action: 'OPEN' },
         { valveId: 'CORE-LEVER', action: 'OPEN' },
         { valveId: 'AC-1-OUTLET', action: 'OPEN' }
       ]
