@@ -255,10 +255,10 @@
 
   let autoclaveNodes = [];
 
-  function createAutoclaveNode(id, x, y, trayCount = 2, safeMin = 45, safeMax = 80) {
+  function createAutoclaveNode(id, x, y, trayCount = 2, safeMin = 45, safeMax = 80, requiredTime = 6) {
     const trays = [];
     for (let i = 0; i < trayCount; i++) {
-      trays.push({ id: i + 1, status: TRAY_STATUS.WAITING, progress: 0 });
+      trays.push({ id: i + 1, status: TRAY_STATUS.WAITING, elapsedTime: 0, requiredTime, progress: 0 });
     }
     return {
       id,
@@ -374,9 +374,24 @@
     levelNameEl.textContent = lvl.name;
     hpBar.style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
     pressureBar.style.width = `${Math.max(0, (player.pressure / player.maxPressure) * 100)}%`;
-    const pct = Math.min(100, Math.floor((sterileProgress / lvl.targetSterile) * 100));
-    sterileBar.style.width = `${pct}%`;
-    sterilePct.textContent = `${pct}%`;
+    // Check tray completion for overall level progress
+    let totalTrays = 0;
+    let completedTrays = 0;
+    let activeTrayLabel = 'NONE';
+    let activeTrayPct = 0;
+    for (const node of autoclaveNodes) {
+      for (const tr of node.trays) {
+        totalTrays += 1;
+        if (tr.status === TRAY_STATUS.STERILIZED) completedTrays += 1;
+        else if (tr.status === TRAY_STATUS.STERILIZING && activeTrayLabel === 'NONE') {
+          activeTrayLabel = `${node.id} T${tr.id}`;
+          activeTrayPct = Math.floor(tr.progress);
+        }
+      }
+    }
+    const overallPct = totalTrays > 0 ? Math.floor((completedTrays / totalTrays) * 100) : 0;
+    sterileBar.style.width = `${overallPct}%`;
+    sterilePct.textContent = `${overallPct}% (${completedTrays}/${totalTrays})`;
     scoreDisplay.textContent = score;
   }
 
@@ -620,23 +635,27 @@
         node.trays.forEach(tr => {
           if (tr.status === TRAY_STATUS.WAITING || tr.status === TRAY_STATUS.STERILIZING) {
             tr.status = TRAY_STATUS.FAILED;
+            tr.elapsedTime = 0;
+            tr.progress = 0;
           }
         });
-      } else if (inSafeBand) {
+      } else if (inSafeBand && (cycleState.currentStep > 0 || cycleState.completedCycles > 0)) {
         node.chamberStatus = 'ACTIVE';
         node.trays.forEach(tr => {
           if (tr.status === TRAY_STATUS.WAITING) tr.status = TRAY_STATUS.STERILIZING;
           if (tr.status === TRAY_STATUS.STERILIZING) {
-            tr.progress = Math.min(100, tr.progress + 18 * dt);
-            if (tr.progress >= 100) {
+            tr.elapsedTime = Math.min(tr.requiredTime, tr.elapsedTime + dt);
+            tr.progress = (tr.elapsedTime / tr.requiredTime) * 100;
+            if (tr.elapsedTime >= tr.requiredTime) {
               tr.status = TRAY_STATUS.STERILIZED;
               sterileProgress += 25;
               score += 200;
-              addFloatingText(node.x, node.y - 48, `${node.id} TRAY STERILIZED!`, '#06d6a0');
+              addFloatingText(node.x, node.y - 48, `${node.id} T${tr.id} STERILIZED!`, '#06d6a0');
             }
           }
         });
       } else {
+        // Pause sterilization when pressure or cycle conditions are not met
         node.chamberStatus = node.trays.every(t => t.status === TRAY_STATUS.STERILIZED) ? 'COMPLETE' : 'IDLE';
       }
     }
@@ -772,10 +791,12 @@
     updateHUD();
 
     // State transitions
+    // Level completes ONLY when every required tray is successfully sterilized
+    const allTraysSterilized = autoclaveNodes.length > 0 && autoclaveNodes.every(n => n.trays.every(t => t.status === TRAY_STATUS.STERILIZED));
     if (player.hp <= 0) {
       gameoverStats.textContent = `Level ${lvl.id} (${lvl.name}) — Final Score: ${score}`;
       setState(GAME_STATES.GAME_OVER);
-    } else if (sterileProgress >= lvl.targetSterile) {
+    } else if (allTraysSterilized) {
       // Unlock only the next level
       if (lvl.id + 1 > maxUnlockedLevel && lvl.id + 1 <= LEVELS.length) {
         maxUnlockedLevel = lvl.id + 1;
