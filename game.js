@@ -49,11 +49,11 @@
   // 2. 5 PLAYABLE LEVELS CONFIGURATION
   // =========================================================================
   const LEVELS = [
-    { id: 1, name: 'First Drizzle', targetSterile: 100, safeMin: 40, safeMax: 80, rainCount: 70, windX: 0, puddles: 2, lightningRate: 0, spawnInterval: 1.7, maxEnemies: 7, enemyTypes: ['spore'] },
-    { id: 2, name: 'Rising Damp', targetSterile: 140, safeMin: 45, safeMax: 80, rainCount: 130, windX: -25, puddles: 5, lightningRate: 0, spawnInterval: 1.4, maxEnemies: 10, enemyTypes: ['spore', 'mold'] },
-    { id: 3, name: 'Gale Force', targetSterile: 180, safeMin: 50, safeMax: 82, rainCount: 190, windX: -95, puddles: 5, lightningRate: 0, spawnInterval: 1.2, maxEnemies: 12, enemyTypes: ['spore', 'mold', 'slime'] },
-    { id: 4, name: 'Thunderhead', targetSterile: 220, safeMin: 52, safeMax: 78, rainCount: 240, windX: 75, puddles: 6, lightningRate: 4.5, spawnInterval: 1.05, maxEnemies: 14, enemyTypes: ['mold', 'slime', 'acid'] },
-    { id: 5, name: 'Eye of the Monsoon', targetSterile: 260, safeMin: 55, safeMax: 75, rainCount: 300, windX: -115, puddles: 7, lightningRate: 3.2, spawnInterval: 1.1, maxEnemies: 15, enemyTypes: ['spore', 'mold', 'slime', 'acid'], hasBoss: true }
+    { id: 1, name: 'First Drizzle', targetSterile: 100, safeMin: 40, safeMax: 80, waterRiseInterval: 16, rainCount: 70, windX: 0, puddles: 2, lightningRate: 0, spawnInterval: 1.7, maxEnemies: 7, enemyTypes: ['spore'] },
+    { id: 2, name: 'Rising Damp', targetSterile: 140, safeMin: 45, safeMax: 80, waterRiseInterval: 14, rainCount: 130, windX: -25, puddles: 5, lightningRate: 0, spawnInterval: 1.4, maxEnemies: 10, enemyTypes: ['spore', 'mold'] },
+    { id: 3, name: 'Gale Force', targetSterile: 180, safeMin: 50, safeMax: 82, waterRiseInterval: 10, rainCount: 190, windX: -95, puddles: 5, lightningRate: 0, spawnInterval: 1.2, maxEnemies: 12, enemyTypes: ['spore', 'mold', 'slime'] },
+    { id: 4, name: 'Thunderhead', targetSterile: 220, safeMin: 52, safeMax: 78, waterRiseInterval: 10, rainCount: 240, windX: 75, puddles: 6, lightningRate: 4.5, spawnInterval: 1.05, maxEnemies: 14, enemyTypes: ['mold', 'slime', 'acid'] },
+    { id: 5, name: 'Eye of the Monsoon', targetSterile: 260, safeMin: 55, safeMax: 75, waterRiseInterval: 10, rainCount: 300, windX: -115, puddles: 7, lightningRate: 3.2, spawnInterval: 1.1, maxEnemies: 15, enemyTypes: ['spore', 'mold', 'slime', 'acid'], hasBoss: true }
   ];
 
   // Separate level-specific valve sequence configuration objects
@@ -154,6 +154,9 @@
   let screenFlash = 0;
   let bossSpawned = false;
   let lastTime = 0;
+  let waterLevel = 0;
+  let waterCountdown = 15;
+  const FLOODING_THRESHOLD = 220;
 
   const keys = {};
   const mouse = { x: W / 2, y: H / 2, down: false };
@@ -311,6 +314,9 @@
     cellTimer = 6;
     screenFlash = 0;
     bossSpawned = false;
+    waterLevel = 0;
+    waterCountdown = lvl.waterRiseInterval;
+    CONTROL_STATIONS.forEach(st => { st.enabled = true; st.open = false; st.angle = 0; });
 
     for (let i = 0; i < lvl.puddles; i++) {
       let px, py;
@@ -1245,6 +1251,32 @@
       ctx.fillStyle = cycleState.feedbackColor;
       ctx.fillText(cycleState.feedbackText, W / 2, 86);
     }
+
+    // Animated rising monsoon water surface
+    const waterSurfaceY = H - 36 - waterLevel;
+    ctx.fillStyle = 'rgba(0, 119, 182, 0.36)';
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 30) {
+      ctx.lineTo(x, waterSurfaceY + Math.sin(x * 0.03 + t * 3.5) * 4);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(144, 224, 239, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Water Rise Countdown HUD badge
+    ctx.fillStyle = 'rgba(7, 19, 30, 0.78)';
+    ctx.fillRect(W - 210, 68, 196, 26);
+    ctx.strokeStyle = waterCountdown <= 3 ? '#ff4d6d' : '#38bdf8';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(W - 210, 68, 196, 26);
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = waterCountdown <= 3 ? '#ff4d6d' : '#38bdf8';
+    ctx.fillText(`WATER RISE IN: ${Math.ceil(waterCountdown)}s`, W - 20, 85);
   }
 
   // =========================================================================
