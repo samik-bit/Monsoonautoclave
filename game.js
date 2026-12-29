@@ -182,6 +182,39 @@
   ];
   const INTERACT_RANGE = 58;
 
+  const TRAY_STATUS = Object.freeze({
+    WAITING: 'waiting',
+    STERILIZING: 'sterilizing',
+    STERILIZED: 'successfully sterilized',
+    FAILED: 'failed'
+  });
+
+  let autoclaveNodes = [];
+
+  function createAutoclaveNode(id, x, y, trayCount = 2) {
+    const trays = [];
+    for (let i = 0; i < trayCount; i++) {
+      trays.push({ id: i + 1, status: TRAY_STATUS.WAITING, progress: 0 });
+    }
+    return {
+      id,
+      x,
+      y,
+      w: 120,
+      h: 82,
+      pressure: 30,
+      safeMin: 45,
+      safeMax: 80,
+      excessiveMax: 95,
+      inletOpen: false,
+      outletOpen: false,
+      chamberStatus: 'IDLE',
+      trays,
+      inletPos: { x: x - 42, y: y + 52, label: `${id} INLET` },
+      outletPos: { x: x + 42, y: y + 52, label: `${id} OUTLET` }
+    };
+  }
+
   // =========================================================================
   // 5. REUSABLE LEVEL LOADING & RESETTING FUNCTIONS
   // =========================================================================
@@ -227,6 +260,19 @@
     rain = [];
     for (let i = 0; i < lvl.rainCount; i++) {
       rain.push({ x: Math.random() * W, y: Math.random() * H, len: 10 + Math.random() * 12, speed: 420 + Math.random() * 220 });
+    }
+
+    // Spawn reusable autoclave machinery nodes per level
+    autoclaveNodes = [];
+    if (lvl.id <= 2) {
+      autoclaveNodes.push(createAutoclaveNode('AC-1', W / 2, 225, 2));
+    } else if (lvl.id <= 4) {
+      autoclaveNodes.push(createAutoclaveNode('AC-1', 310, 225, 2));
+      autoclaveNodes.push(createAutoclaveNode('AC-2', W - 310, 225, 2));
+    } else {
+      autoclaveNodes.push(createAutoclaveNode('AC-1', 260, 225, 2));
+      autoclaveNodes.push(createAutoclaveNode('AC-2', W / 2, 225, 2));
+      autoclaveNodes.push(createAutoclaveNode('AC-3', W - 260, 225, 2));
     }
 
     updateHUD();
@@ -309,6 +355,21 @@
   }
 
   function interactWithNearbyControl() {
+    for (const node of autoclaveNodes) {
+      if (Math.hypot(player.x - node.inletPos.x, player.y - node.inletPos.y) <= INTERACT_RANGE) {
+        node.inletOpen = !node.inletOpen;
+        addFloatingText(node.inletPos.x, node.inletPos.y - 20, `${node.id} INLET ${node.inletOpen ? 'OPEN' : 'CLOSED'}`, '#00f5d4');
+        playTone(460, 'triangle', 0.12, 0.08, 620);
+        return true;
+      }
+      if (Math.hypot(player.x - node.outletPos.x, player.y - node.outletPos.y) <= INTERACT_RANGE) {
+        node.outletOpen = !node.outletOpen;
+        addFloatingText(node.outletPos.x, node.outletPos.y - 20, `${node.id} OUTLET ${node.outletOpen ? 'OPEN' : 'CLOSED'}`, '#fcbf49');
+        playTone(340, 'triangle', 0.12, 0.08, 220);
+        return true;
+      }
+    }
+
     for (const st of CONTROL_STATIONS) {
       if (Math.hypot(player.x - st.x, player.y - st.y) <= INTERACT_RANGE) {
         if (st.cooldown > 0) {
@@ -415,6 +476,39 @@
 
     for (const st of CONTROL_STATIONS) {
       if (st.cooldown > 0) st.cooldown = Math.max(0, st.cooldown - dt);
+    }
+
+    // Update reusable autoclave nodes
+    for (const node of autoclaveNodes) {
+      if (node.inletOpen) node.pressure = Math.min(100, node.pressure + 16 * dt);
+      if (node.outletOpen) node.pressure = Math.max(0, node.pressure - 22 * dt);
+      if (!node.inletOpen && !node.outletOpen) node.pressure = Math.max(0, node.pressure - 2 * dt);
+
+      const inSafeBand = node.pressure >= node.safeMin && node.pressure <= node.safeMax;
+      if (node.pressure >= node.excessiveMax) {
+        node.chamberStatus = 'OVERPRESSURE';
+        node.trays.forEach(tr => {
+          if (tr.status === TRAY_STATUS.WAITING || tr.status === TRAY_STATUS.STERILIZING) {
+            tr.status = TRAY_STATUS.FAILED;
+          }
+        });
+      } else if (inSafeBand) {
+        node.chamberStatus = 'ACTIVE';
+        node.trays.forEach(tr => {
+          if (tr.status === TRAY_STATUS.WAITING) tr.status = TRAY_STATUS.STERILIZING;
+          if (tr.status === TRAY_STATUS.STERILIZING) {
+            tr.progress = Math.min(100, tr.progress + 18 * dt);
+            if (tr.progress >= 100) {
+              tr.status = TRAY_STATUS.STERILIZED;
+              sterileProgress += 25;
+              score += 200;
+              addFloatingText(node.x, node.y - 48, `${node.id} TRAY STERILIZED!`, '#06d6a0');
+            }
+          }
+        });
+      } else {
+        node.chamberStatus = node.trays.every(t => t.status === TRAY_STATUS.STERILIZED) ? 'COMPLETE' : 'IDLE';
+      }
     }
 
     player.pressure = Math.min(player.maxPressure, player.pressure + (inPuddle ? 7 : 13) * dt);
@@ -675,6 +769,87 @@
     }
   }
 
+  function drawAutoclaveNode(node, t) {
+    const left = node.x - node.w / 2;
+    const top = node.y - node.h / 2;
+
+    // Steam Inlet & Outlet pipes
+    ctx.strokeStyle = node.inletOpen ? '#00f5d4' : '#335c75';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(node.inletPos.x, node.inletPos.y);
+    ctx.lineTo(node.inletPos.x, top + node.h);
+    ctx.stroke();
+
+    ctx.strokeStyle = node.outletOpen ? '#fcbf49' : '#335c75';
+    ctx.beginPath();
+    ctx.moveTo(node.outletPos.x, node.outletPos.y);
+    ctx.lineTo(node.outletPos.x, top + node.h);
+    ctx.stroke();
+
+    // Sterilization Chamber
+    ctx.fillStyle = '#132a3e';
+    ctx.fillRect(left, top, node.w, node.h);
+    ctx.strokeStyle = node.chamberStatus === 'OVERPRESSURE' ? '#ff4d6d' : '#48cae4';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(left, top, node.w, node.h);
+
+    // Chamber Status Indicator LED
+    const ledColor = node.chamberStatus === 'ACTIVE' ? '#06d6a0' : node.chamberStatus === 'OVERPRESSURE' ? '#ff4d6d' : node.chamberStatus === 'COMPLETE' ? '#00f5d4' : '#fcbf49';
+    ctx.fillStyle = ledColor;
+    ctx.beginPath();
+    ctx.arc(left + 12, top + 12, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pressure Gauge (top-right of chamber)
+    const gx = left + node.w - 20;
+    const gy = top + 18;
+    ctx.fillStyle = '#07131e';
+    ctx.beginPath(); ctx.arc(gx, gy, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#06d6a0';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(gx, gy, 11, -Math.PI * 0.25, Math.PI * 0.25); ctx.stroke();
+    const needleAngle = -Math.PI * 0.75 + (node.pressure / 100) * Math.PI * 1.5;
+    ctx.strokeStyle = node.pressure > node.excessiveMax ? '#ff4d6d' : '#ffd166';
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(needleAngle) * 10, gy + Math.sin(needleAngle) * 10); ctx.stroke();
+
+    // Sealed Trays inside chamber
+    const trayColors = {
+      [TRAY_STATUS.WAITING]: '#6c8ba3',
+      [TRAY_STATUS.STERILIZING]: '#fcbf49',
+      [TRAY_STATUS.STERILIZED]: '#06d6a0',
+      [TRAY_STATUS.FAILED]: '#ff4d6d'
+    };
+    node.trays.forEach((tr, idx) => {
+      const ty = top + 30 + idx * 22;
+      ctx.fillStyle = trayColors[tr.status];
+      ctx.fillRect(left + 14, ty, node.w - 50, 14);
+      ctx.fillStyle = '#07131e';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`T${tr.id}: ${tr.status.toUpperCase()}`, left + 18, ty + 10);
+    });
+
+    // Control Valves (Inlet & Outlet)
+    [
+      { pos: node.inletPos, open: node.inletOpen, color: '#00f5d4', name: 'INLET' },
+      { pos: node.outletPos, open: node.outletOpen, color: '#fcbf49', name: 'OUTLET' }
+    ].forEach(v => {
+      const inRange = Math.hypot(player.x - v.pos.x, player.y - v.pos.y) <= INTERACT_RANGE;
+      ctx.fillStyle = v.open ? v.color : '#1b384f';
+      ctx.beginPath(); ctx.arc(v.pos.x, v.pos.y, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = inRange ? '#ffffff' : v.color;
+      ctx.lineWidth = inRange ? 2.5 : 1.5;
+      ctx.stroke();
+      if (inRange) {
+        ctx.fillStyle = '#ffd166';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`[E] ${v.name}`, v.pos.x, v.pos.y + 20);
+      }
+    });
+  }
+
   function drawPlatforms() {
     // Upper walkable platform
     ctx.fillStyle = 'rgba(20, 46, 68, 0.88)';
@@ -796,6 +971,7 @@
     if (currentState !== GAME_STATES.GAMEPLAY && currentState !== GAME_STATES.PAUSED) return;
 
     drawPlatforms();
+    autoclaveNodes.forEach(node => drawAutoclaveNode(node, t));
     drawInteractiveControls(t);
 
     for (const p of puddles) {
