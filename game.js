@@ -168,15 +168,31 @@
     }
   }
 
+  // Obstacles (Walls & Industrial Machinery) + Interactive Control Stations
+  const OBSTACLES = [
+    { x: 0, y: H - 110, w: 190, h: 110 },       // Left machinery block
+    { x: W - 210, y: H - 130, w: 210, h: 130 }, // Right machinery block
+    { x: 28, y: H - 175, w: 84, h: 95 }         // Left boiler tank
+  ];
+
+  const CONTROL_STATIONS = [
+    { id: 'valveA', x: 220, y: 225, label: 'VALVE A', color: '#00f5d4', cooldown: 0 },
+    { id: 'valveB', x: W - 220, y: 225, label: 'VALVE B', color: '#00f5d4', cooldown: 0 },
+    { id: 'coreLever', x: W / 2, y: 430, label: 'CORE LEVER', color: '#fcbf49', cooldown: 0 }
+  ];
+  const INTERACT_RANGE = 58;
+
   // =========================================================================
   // 5. REUSABLE LEVEL LOADING & RESETTING FUNCTIONS
   // =========================================================================
   function resetPlayer() {
     player = {
-      x: W / 2, y: H / 2, r: 18, speed: 230,
+      x: W / 2, y: 240, r: 16, speed: 230,
       hp: 100, maxHp: 100, pressure: 100, maxPressure: 100,
-      fireCooldown: 0, pulseCooldown: 0, invuln: 0, angle: 0
+      fireCooldown: 0, pulseCooldown: 0, invuln: 0,
+      angle: 0, facingX: 1, walkPhase: 0, isMoving: false
     };
+    CONTROL_STATIONS.forEach(st => { st.cooldown = 0; });
   }
 
   function loadLevel(levelIdx) {
@@ -292,6 +308,41 @@
     playTone(520 + Math.random() * 140, 'triangle', 0.06, 0.04, 240);
   }
 
+  function interactWithNearbyControl() {
+    for (const st of CONTROL_STATIONS) {
+      if (Math.hypot(player.x - st.x, player.y - st.y) <= INTERACT_RANGE) {
+        if (st.cooldown > 0) {
+          addFloatingText(st.x, st.y - 24, 'COOLING...', '#90e0ef');
+          return true;
+        }
+        st.cooldown = 3.5;
+        sterileProgress += 18;
+        score += 150;
+        player.pressure = Math.min(player.maxPressure, player.pressure + 25);
+        addParticles(st.x, st.y, st.color, 18, 160);
+        addFloatingText(st.x, st.y - 28, `${st.label} ACTIVATED! +150`, st.color);
+        playTone(440, 'triangle', 0.16, 0.09, 660);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function resolveObstacleCollision(entity) {
+    for (const ob of OBSTACLES) {
+      const closestX = Math.max(ob.x, Math.min(entity.x, ob.x + ob.w));
+      const closestY = Math.max(ob.y, Math.min(entity.y, ob.y + ob.h));
+      const dx = entity.x - closestX;
+      const dy = entity.y - closestY;
+      const dist = Math.hypot(dx, dy);
+      if (dist < entity.r && dist > 0.0001) {
+        const overlap = entity.r - dist;
+        entity.x += (dx / dist) * overlap;
+        entity.y += (dy / dist) * overlap;
+      }
+    }
+  }
+
   function triggerAutoclavePulse() {
     if (player.pulseCooldown > 0 || player.pressure < 30) return;
     player.pressure -= 30;
@@ -348,10 +399,23 @@
       return dx * dx + dy * dy <= 1;
     });
 
+    player.isMoving = mx !== 0 || my !== 0;
+    if (player.isMoving) {
+      player.walkPhase += dt * 12;
+      if (mx !== 0) player.facingX = mx > 0 ? 1 : -1;
+    }
+
     const moveSpeed = inPuddle ? player.speed * 0.55 : player.speed;
-    player.x = Math.max(player.r, Math.min(W - player.r, player.x + (mx * moveSpeed + lvl.windX * 0.35) * dt));
-    player.y = Math.max(player.r, Math.min(H - player.r, player.y + my * moveSpeed * dt));
+    player.x += (mx * moveSpeed + lvl.windX * 0.35) * dt;
+    player.y += my * moveSpeed * dt;
+    resolveObstacleCollision(player);
+    player.x = Math.max(player.r, Math.min(W - player.r, player.x));
+    player.y = Math.max(player.r, Math.min(H - 36 - player.r, player.y));
     player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+
+    for (const st of CONTROL_STATIONS) {
+      if (st.cooldown > 0) st.cooldown = Math.max(0, st.cooldown - dt);
+    }
 
     player.pressure = Math.min(player.maxPressure, player.pressure + (inPuddle ? 7 : 13) * dt);
     if (player.fireCooldown > 0) player.fireCooldown -= dt;
@@ -636,21 +700,17 @@
   }
 
   function drawInteractiveControls(t) {
-    // Visually distinguishable interactive stations (bright glow + [E] hint)
-    const stations = [
-      { x: 220, y: 225, label: 'VALVE A', color: '#00f5d4' },
-      { x: W - 220, y: 225, label: 'VALVE B', color: '#00f5d4' },
-      { x: W / 2, y: 430, label: 'CORE LEVER', color: '#fcbf49' }
-    ];
-    for (const st of stations) {
+    for (const st of CONTROL_STATIONS) {
+      const dist = Math.hypot(player.x - st.x, player.y - st.y);
+      const inRange = dist <= INTERACT_RANGE;
       const pulse = 0.5 + 0.5 * Math.sin(t * 4);
-      ctx.strokeStyle = st.color;
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = st.cooldown > 0 ? '#6c8ba3' : st.color;
+      ctx.lineWidth = inRange ? 3.5 : 2.5;
       ctx.beginPath();
       ctx.arc(st.x, st.y, 18 + pulse * 4, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = st.color;
+      ctx.fillStyle = st.cooldown > 0 ? '#4a6478' : st.color;
       ctx.beginPath();
       ctx.arc(st.x, st.y, 8, 0, Math.PI * 2);
       ctx.fill();
@@ -660,11 +720,47 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillText(st.label, st.x, st.y - 26);
 
-      if (Math.hypot(player.x - st.x, player.y - st.y) < 55) {
+      if (inRange) {
         ctx.fillStyle = '#ffd166';
-        ctx.fillText('[E] INTERACT', st.x, st.y + 32);
+        ctx.fillText(st.cooldown > 0 ? 'COOLING...' : `[E] USE ${st.label}`, st.x, st.y + 32);
       }
     }
+  }
+
+  function drawOperator() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    if (player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0) ctx.globalAlpha = 0.45;
+
+    // Animated walking legs
+    const legSwing = player.isMoving ? Math.sin(player.walkPhase) * 6 : 0;
+    ctx.strokeStyle = '#90e0ef';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-5, 8); ctx.lineTo(-5 + legSwing, 17);
+    ctx.moveTo(5, 8); ctx.lineTo(5 - legSwing, 17);
+    ctx.stroke();
+
+    // Operator suit body
+    ctx.fillStyle = '#0077b6';
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#caf0f8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Helmet visor facing direction
+    ctx.fillStyle = '#00f5d4';
+    ctx.beginPath();
+    ctx.arc(player.facingX * 4, -3, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Aimed steam nozzle
+    ctx.rotate(player.angle);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(10, -4, 12, 8);
+    ctx.restore();
   }
 
   function renderOpeningBackground(t) {
@@ -747,16 +843,7 @@
       }
     }
 
-    ctx.save();
-    ctx.translate(player.x, player.y);
-    ctx.rotate(player.angle);
-    if (player.invuln > 0 && Math.floor(player.invuln * 16) % 2 === 0) ctx.globalAlpha = 0.45;
-    ctx.fillStyle = '#00b4d8';
-    ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#caf0f8'; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.fillStyle = '#ffd166';
-    ctx.fillRect(10, -5, 14, 10);
-    ctx.restore();
+    drawOperator();
 
     for (const pt of particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -796,7 +883,9 @@
   function handleInput(type, e) {
     if (type === 'keydown') {
       keys[e.code] = true;
-      if ((e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && currentState === GAME_STATES.GAMEPLAY) {
+      if (e.code === 'KeyE' && currentState === GAME_STATES.GAMEPLAY) {
+        if (!interactWithNearbyControl()) triggerAutoclavePulse();
+      } else if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && currentState === GAME_STATES.GAMEPLAY) {
         triggerAutoclavePulse();
       } else if (e.code === 'KeyP') {
         if (currentState === GAME_STATES.GAMEPLAY) setState(GAME_STATES.PAUSED);
