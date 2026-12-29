@@ -46,20 +46,35 @@
 
       <!-- 2. Rules, Regulations & How to Play Screen -->
       <div id="rules-screen" class="modal hidden">
-        <h2>RULES &amp; HOW TO PLAY</h2>
-        <div class="controls-grid">
-          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Arrows</kbd> Move Unit</div>
-          <div><kbd>Mouse</kbd> + <kbd>Click</kbd> / <kbd>Space</kbd> Steam Jet</div>
-          <div><kbd>E</kbd> / <kbd>Shift</kbd> Autoclave Pulse (30 Pressure)</div>
-          <div><kbd>P</kbd> / <kbd>Esc</kbd> Pause &nbsp;|&nbsp; <kbd>M</kbd> Mute</div>
+        <h2>RULES, REGULATIONS &amp; HOW TO PLAY</h2>
+        <div class="rules-layout">
+          <div class="rules-box">
+            <h3>RULES &amp; REGULATIONS</h3>
+            <ul class="rules-list">
+              <li>Sterilize all sealed trays using steam valves.</li>
+              <li>Maintain pressure within the safe pressure band.</li>
+              <li>Follow the correct steam valve cycle &amp; avoid excessive pressure.</li>
+              <li>Watch the water level countdown; rising water can submerge lower control levers.</li>
+              <li>Avoid overflowing monsoon runoff.</li>
+              <li>Complete the current level to unlock the next level (locked levels cannot be accessed).</li>
+              <li>Restart the current level if the operation fails.</li>
+            </ul>
+          </div>
+          <div class="rules-box">
+            <h3>CONTROLS</h3>
+            <ul class="controls-list">
+              <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Arrows</kbd> — Move</li>
+              <li><kbd>E</kbd> — Interact</li>
+              <li><kbd>Mouse</kbd> — Select controls &amp; aim</li>
+              <li><kbd>Esc</kbd> — Go back to main menu</li>
+              <li><kbd>R</kbd> — Restart current level</li>
+            </ul>
+          </div>
         </div>
-        <p class="subtitle">
-          <strong>Regulations:</strong> Reach 100% Sterilization in each sector to advance.
-          Avoid flood puddles (slows movement &amp; pressure regen) and telegraphed lightning strikes.
-          Collect yellow <strong>P</strong> cells for Pressure and green <strong>+</strong> cells for Integrity.
-        </p>
-        <button id="rules-continue-btn" class="primary-btn">SELECT LEVEL</button>
-        <button id="rules-back-btn" class="secondary-btn">BACK TO MENU</button>
+        <div class="rules-actions">
+          <button id="rules-continue-btn" class="primary-btn">PROCEED TO LEVELS</button>
+          <button id="rules-back-btn" class="secondary-btn">BACK TO MENU</button>
+        </div>
       </div>
 
       <!-- 3. Level Selection Screen -->

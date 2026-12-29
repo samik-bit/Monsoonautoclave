@@ -227,6 +227,51 @@ body {
   line-height: 1.5;
 }
 
+.rules-layout {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 16px;
+  max-width: 840px;
+  width: 100%;
+  text-align: left;
+}
+
+.rules-box {
+  background: rgba(14, 32, 48, 0.82);
+  border: 1px solid #1e4d6b;
+  border-radius: 8px;
+  padding: 14px 18px;
+}
+
+.rules-box h3 {
+  font-size: 13px;
+  letter-spacing: 1.2px;
+  color: #00f5d4;
+  margin-bottom: 10px;
+}
+
+.rules-list, .controls-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  color: #caf0f8;
+  line-height: 1.35;
+}
+
+.rules-list li::before {
+  content: '• ';
+  color: #00f5d4;
+  font-weight: 700;
+}
+
+.rules-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+
 .controls-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

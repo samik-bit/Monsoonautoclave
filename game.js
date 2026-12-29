@@ -60,6 +60,7 @@
   // 3. CENTRALIZED STATE & ENTITY CONTAINERS
   // =========================================================================
   let currentState = GAME_STATES.OPENING;
+  let hasSeenRules = false;
   let currentLevelIdx = 0;
   let score = 0;
   let sterileProgress = 0;
@@ -119,6 +120,12 @@
   // =========================================================================
   function setState(newState) {
     if (!Object.values(GAME_STATES).includes(newState)) return;
+    if (newState === GAME_STATES.LEVEL_SELECT && !hasSeenRules) {
+      newState = GAME_STATES.RULES;
+    }
+    if (newState === GAME_STATES.RULES) {
+      hasSeenRules = true;
+    }
     currentState = newState;
 
     // Hide all modal screens, then show only the active state's screen (if any)
@@ -666,9 +673,15 @@
       keys[e.code] = true;
       if ((e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && currentState === GAME_STATES.GAMEPLAY) {
         triggerAutoclavePulse();
-      } else if (e.code === 'KeyP' || e.code === 'Escape') {
+      } else if (e.code === 'KeyP') {
         if (currentState === GAME_STATES.GAMEPLAY) setState(GAME_STATES.PAUSED);
         else if (currentState === GAME_STATES.PAUSED) setState(GAME_STATES.GAMEPLAY);
+      } else if (e.code === 'Escape') {
+        if (currentState !== GAME_STATES.OPENING) setState(GAME_STATES.OPENING);
+      } else if (e.code === 'KeyR') {
+        if (currentState === GAME_STATES.GAMEPLAY || currentState === GAME_STATES.PAUSED || currentState === GAME_STATES.GAME_OVER) {
+          resetLevel();
+        }
       } else if (e.code === 'KeyM') {
         muted = !muted;
         muteBtn.textContent = muted ? '🔇' : '🔊';
