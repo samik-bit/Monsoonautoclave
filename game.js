@@ -56,6 +56,70 @@
     { id: 5, name: 'Eye of the Monsoon', targetSterile: 260, rainCount: 300, windX: -115, puddles: 7, lightningRate: 3.2, spawnInterval: 1.1, maxEnemies: 15, enemyTypes: ['spore', 'mold', 'slime', 'acid'], hasBoss: true }
   ];
 
+  // Separate level-specific valve sequence configuration objects
+  const LEVEL_CYCLE_CONFIGS = {
+    1: {
+      showHint: true,
+      targetCycles: 2,
+      sequence: [
+        { valveId: 'AC-1-INLET', action: 'OPEN' },
+        { valveId: 'VALVE-A', action: 'OPEN' },
+        { valveId: 'AC-1-OUTLET', action: 'OPEN' }
+      ]
+    },
+    2: {
+      showHint: false,
+      targetCycles: 2,
+      sequence: [
+        { valveId: 'AC-1-INLET', action: 'OPEN' },
+        { valveId: 'CORE-LEVER', action: 'OPEN' },
+        { valveId: 'AC-1-OUTLET', action: 'OPEN' }
+      ]
+    },
+    3: {
+      showHint: false,
+      targetCycles: 3,
+      sequence: [
+        { valveId: 'AC-1-INLET', action: 'OPEN' },
+        { valveId: 'AC-2-INLET', action: 'OPEN' },
+        { valveId: 'VALVE-B', action: 'OPEN' },
+        { valveId: 'AC-1-OUTLET', action: 'OPEN' }
+      ]
+    },
+    4: {
+      showHint: false,
+      targetCycles: 3,
+      sequence: [
+        { valveId: 'AC-1-INLET', action: 'OPEN' },
+        { valveId: 'VALVE-A', action: 'OPEN' },
+        { valveId: 'AC-2-INLET', action: 'OPEN' },
+        { valveId: 'AC-2-OUTLET', action: 'OPEN' }
+      ]
+    },
+    5: {
+      showHint: false,
+      targetCycles: 4,
+      sequence: [
+        { valveId: 'AC-1-INLET', action: 'OPEN' },
+        { valveId: 'AC-2-INLET', action: 'OPEN' },
+        { valveId: 'AC-3-INLET', action: 'OPEN' },
+        { valveId: 'CORE-LEVER', action: 'OPEN' },
+        { valveId: 'AC-3-OUTLET', action: 'OPEN' }
+      ]
+    }
+  };
+
+  let cycleState = {
+    currentStep: 0,
+    requiredValve: '',
+    correctOps: 0,
+    incorrectOps: 0,
+    completedCycles: 0,
+    feedbackText: '',
+    feedbackColor: '#00f5d4',
+    feedbackTimer: 0
+  };
+
   // =========================================================================
   // 3. CENTRALIZED STATE & ENTITY CONTAINERS
   // =========================================================================
@@ -275,6 +339,19 @@
       autoclaveNodes.push(createAutoclaveNode('AC-3', W - 260, 225, 2));
     }
 
+    // Initialize cycle-driven state for this level
+    const cfg = LEVEL_CYCLE_CONFIGS[lvl.id];
+    cycleState = {
+      currentStep: 0,
+      requiredValve: cfg.sequence[0].valveId,
+      correctOps: 0,
+      incorrectOps: 0,
+      completedCycles: 0,
+      feedbackText: '',
+      feedbackColor: '#00f5d4',
+      feedbackTimer: 0
+    };
+
     updateHUD();
   }
 
@@ -354,16 +431,50 @@
     playTone(520 + Math.random() * 140, 'triangle', 0.06, 0.04, 240);
   }
 
+  function processCycleStep(valveId, isOpen) {
+    const lvl = LEVELS[currentLevelIdx];
+    const cfg = LEVEL_CYCLE_CONFIGS[lvl.id];
+    const expected = cfg.sequence[cycleState.currentStep];
+    const action = isOpen ? 'OPEN' : 'CLOSE';
+
+    if (valveId === expected.valveId && action === expected.action) {
+      cycleState.correctOps += 1;
+      cycleState.currentStep += 1;
+      if (cycleState.currentStep >= cfg.sequence.length) {
+        cycleState.completedCycles += 1;
+        cycleState.currentStep = 0;
+        sterileProgress += 30;
+        score += 250;
+        cycleState.feedbackText = `CYCLE ${cycleState.completedCycles} COMPLETE! +250`;
+        cycleState.feedbackColor = '#06d6a0';
+        playTone(620, 'sine', 0.2, 0.09, 880);
+      } else {
+        cycleState.feedbackText = `STEP OK: ${action} ${valveId}`;
+        cycleState.feedbackColor = '#00f5d4';
+      }
+    } else {
+      cycleState.incorrectOps += 1;
+      cycleState.currentStep = 0;
+      cycleState.feedbackText = `CYCLE INTERRUPTED! Expected ${expected.action} ${expected.valveId}`;
+      cycleState.feedbackColor = '#ff4d6d';
+      playTone(150, 'sawtooth', 0.25, 0.1, 90);
+    }
+    cycleState.requiredValve = cfg.sequence[cycleState.currentStep].valveId;
+    cycleState.feedbackTimer = 2.4;
+  }
+
   function toggleControlAt(targetX, targetY, range) {
     for (const node of autoclaveNodes) {
       if (node.inletPos.enabled && Math.hypot(targetX - node.inletPos.x, targetY - node.inletPos.y) <= range) {
         node.inletOpen = !node.inletOpen;
+        processCycleStep(node.inletPos.id, node.inletOpen);
         addFloatingText(node.inletPos.x, node.inletPos.y - 20, `${node.inletPos.id}: ${node.inletOpen ? 'OPEN' : 'CLOSED'}`, '#00f5d4');
         playTone(460, 'triangle', 0.12, 0.08, 620);
         return true;
       }
       if (node.outletPos.enabled && Math.hypot(targetX - node.outletPos.x, targetY - node.outletPos.y) <= range) {
         node.outletOpen = !node.outletOpen;
+        processCycleStep(node.outletPos.id, node.outletOpen);
         addFloatingText(node.outletPos.x, node.outletPos.y - 20, `${node.outletPos.id}: ${node.outletOpen ? 'OPEN' : 'CLOSED'}`, '#fcbf49');
         playTone(340, 'triangle', 0.12, 0.08, 220);
         return true;
@@ -377,6 +488,7 @@
           return true;
         }
         st.open = !st.open;
+        processCycleStep(st.id, st.open);
         if (st.open) {
           sterileProgress += 12;
           score += 100;
@@ -656,6 +768,7 @@
     }
 
     if (screenFlash > 0) screenFlash -= dt;
+    if (cycleState.feedbackTimer > 0) cycleState.feedbackTimer -= dt;
     updateHUD();
 
     // State transitions
@@ -1084,6 +1197,31 @@
     if (screenFlash > 0) {
       ctx.fillStyle = `rgba(202, 240, 248, ${screenFlash * 0.9})`;
       ctx.fillRect(0, 0, W, H);
+    }
+
+    // Cycle HUD & Beginner Hint Banner
+    const cfg = LEVEL_CYCLE_CONFIGS[LEVELS[currentLevelIdx].id];
+    const expected = cfg.sequence[cycleState.currentStep];
+    ctx.fillStyle = 'rgba(7, 19, 30, 0.78)';
+    ctx.fillRect(14, 68, 320, cfg.showHint ? 44 : 26);
+    ctx.strokeStyle = '#264b68';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(14, 68, 320, cfg.showHint ? 44 : 26);
+
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#90e0ef';
+    ctx.fillText(`CYCLES: ${cycleState.completedCycles}/${cfg.targetCycles}  |  STEP: ${cycleState.currentStep + 1}/${cfg.sequence.length}  |  OK:${cycleState.correctOps} ERR:${cycleState.incorrectOps}`, 22, 85);
+    if (cfg.showHint) {
+      ctx.fillStyle = '#ffd166';
+      ctx.fillText(`NEXT ACTION: ${expected.action} ${expected.valveId}`, 22, 103);
+    }
+
+    if (cycleState.feedbackTimer > 0) {
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = cycleState.feedbackColor;
+      ctx.fillText(cycleState.feedbackText, W / 2, 86);
     }
   }
 
