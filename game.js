@@ -1405,6 +1405,8 @@
     loadLevel(currentLevelIdx + 1);
     setState(GAME_STATES.GAMEPLAY);
   });
+  document.getElementById('clear-replay-btn').addEventListener('click', resetLevel);
+  document.getElementById('clear-levels-btn').addEventListener('click', () => setState(GAME_STATES.LEVEL_SELECT));
   document.getElementById('clear-menu-btn').addEventListener('click', () => setState(GAME_STATES.OPENING));
 
   document.getElementById('retry-btn').addEventListener('click', resetLevel);
