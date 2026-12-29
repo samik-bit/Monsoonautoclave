@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monsoon Autoclave</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas" width="960" height="600"></canvas>
+    <div id="ui-overlay">
+      <div id="hud" class="hidden">
+        <div class="hud-left">
+          <div class="hud-badge" id="level-display">LEVEL 1 / 5</div>
+          <div class="hud-bar-group">
+            <span class="bar-label">INTEGRITY</span>
+            <div class="bar-track"><div id="hp-bar" class="bar-fill hp"></div></div>
+          </div>
+          <div class="hud-bar-group">
+            <span class="bar-label">PRESSURE</span>
+            <div class="bar-track"><div id="pressure-bar" class="bar-fill pressure"></div></div>
+          </div>
+        </div>
+        <div class="hud-center">
+          <div class="hud-title" id="level-name">First Drizzle</div>
+          <div class="hud-bar-group wide">
+            <span class="bar-label">STERILIZATION</span>
+            <div class="bar-track"><div id="sterile-bar" class="bar-fill sterile"></div></div>
+            <span id="sterile-pct" class="bar-pct">0%</span>
+          </div>
+        </div>
+        <div class="hud-right">
+          <div class="hud-score">SCORE: <span id="score-display">0</span></div>
+          <button id="mute-btn" class="icon-btn" title="Toggle Sound (M)">🔊</button>
+          <button id="pause-btn" class="icon-btn" title="Pause (P)">⏸</button>
+        </div>
+      </div>
+
+      <div id="menu-screen" class="modal">
+        <h1>MONSOON AUTOCLAVE</h1>
+        <p class="subtitle">Sterilize the bio-facility before the monsoon overwhelms your pressure core.</p>
+        <div class="controls-grid">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Arrows</kbd> Move</div>
+          <div><kbd>Mouse</kbd> + <kbd>Click</kbd> / <kbd>Space</kbd> Steam Jet</div>
+          <div><kbd>E</kbd> / <kbd>Shift</kbd> Autoclave Pulse (AoE)</div>
+          <div><kbd>P</kbd> Pause &nbsp;|&nbsp; <kbd>M</kbd> Mute</div>
+        </div>
+        <div class="level-select">
+          <span>Select Level:</span>
+          <div id="level-buttons"></div>
+        </div>
+        <button id="start-btn" class="primary-btn">START MISSION</button>
+      </div>
+
+      <div id="pause-screen" class="modal hidden">
+        <h2>PAUSED</h2>
+        <button id="resume-btn" class="primary-btn">RESUME</button>
+        <button id="restart-level-btn" class="secondary-btn">RESTART LEVEL</button>
+        <button id="quit-menu-btn" class="secondary-btn">MAIN MENU</button>
+      </div>
+
+      <div id="level-clear-screen" class="modal hidden">
+        <h2 id="clear-title">SECTOR STERILIZED</h2>
+        <p id="clear-stats"></p>
+        <button id="next-level-btn" class="primary-btn">NEXT LEVEL</button>
+      </div>
+
+      <div id="game-over-screen" class="modal hidden">
+        <h2 id="gameover-title">CORE CONTAMINATED</h2>
+        <p id="gameover-stats"></p>
+        <button id="retry-btn" class="primary-btn">RETRY LEVEL</button>
+        <button id="gameover-menu-btn" class="secondary-btn">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
